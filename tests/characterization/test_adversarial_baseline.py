@@ -6,7 +6,6 @@ import asyncio
 import io
 import json
 import os
-import subprocess
 import sys
 import tarfile
 import time
@@ -422,40 +421,56 @@ asyncio.run(main())
 '''
     env = os.environ.copy()
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2]) + os.pathsep + env.get("PYTHONPATH", "")
-    owner = subprocess.Popen(
-        [sys.executable, "-c", script, str(db_path), str(marker)],
+    async def communicate_bounded(process: asyncio.subprocess.Process, timeout: float) -> tuple[str, str]:
+        try:
+            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+            stdout, stderr = await process.communicate()
+        return (
+            stdout.decode(errors="replace") if stdout else "",
+            stderr.decode(errors="replace") if stderr else "",
+        )
+
+    owner = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        script,
+        str(db_path),
+        str(marker),
         cwd=Path(__file__).resolve().parents[2],
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
     deadline = time.monotonic() + 10
     while not marker.exists() and time.monotonic() < deadline:
         await asyncio.sleep(0.02)
     if not marker.exists():
-        try:
-            owner_stdout, owner_stderr = owner.communicate(timeout=5)
-        except subprocess.TimeoutExpired:
-            owner.kill()
-            owner_stdout, owner_stderr = owner.communicate()
+        owner_stdout, owner_stderr = await communicate_bounded(owner, 5)
         raise AssertionError(
             "owner process did not establish controlled running state; "
             f"returncode={owner.returncode}; stdout={owner_stdout!r}; "
             f"stderr={owner_stderr!r}"
         )
     job_id = marker.read_text(encoding="utf-8")
-    controller = subprocess.run(
-        [sys.executable, "-c", "from atlas.cli import app; app()", "job", job_id, "pause", str(db_path)],
+    controller = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "from atlas.cli import app; app()",
+        "job",
+        job_id,
+        "pause",
+        str(db_path),
         cwd=Path(__file__).resolve().parents[2],
         env=env,
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
-    owner_stdout, owner_stderr = owner.communicate(timeout=15)
-    assert controller.returncode == 0, controller.stderr
+    await communicate_bounded(controller, 10)
+    owner_stdout, owner_stderr = await communicate_bounded(owner, 15)
+    assert controller.returncode == 0
     assert owner.returncode == 0, owner_stderr or owner_stdout
 
     store = JobStore(str(db_path))
