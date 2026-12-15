@@ -11,7 +11,6 @@ from typing import Any, Iterable, Mapping
 
 from .manifest import canonical_json_bytes, normalize_for_comparison
 
-
 MAX_TEXT = 16_384
 MAX_ROWS = 1_000
 MAX_FILES = 256

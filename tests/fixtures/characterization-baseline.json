@@ -38,10 +38,10 @@
   },
   "source_hashes": {
     "tests/characterization/manifest.schema.json": "fd3707269af64b7bd28ccacf3458f5e090014cf913d44c97b80a7da3a7253cd0",
-    "tests/characterization/manifest.py": "93006c5eb023dac7e3208d3f4c5df4e01c3eb4a370fbda15cc398ed122bc81d4",
-    "tests/characterization/evidence_capture.py": "f2f0b0df64637a0946a76e089d35f7abae141751eee667208736108db50525c1",
-    "tests/characterization/test_cli_api_state.py": "82e358ed531bde40616ef83003f8a56c206c540783f94daa98c8cbd8cfbf113c",
-    "tests/characterization/test_adversarial_baseline.py": "badd6667c76e34bc59dc5c6324b0f8e55f313d2d2d6dd157c456093e669b27ed",
+    "tests/characterization/manifest.py": "ffe4b936fba7674e39633e1d08c6bc7b5b48d23036da1252c34c18bac347574a",
+    "tests/characterization/evidence_capture.py": "78a5c8abb7d259bd7168672d2146a2df53ec68d5a1bb081f7322707151e3f300",
+    "tests/characterization/test_cli_api_state.py": "e2ceb6783f033f05d7969c321d53344b075c8b261d4b118126db73e05e40e07d",
+    "tests/characterization/test_adversarial_baseline.py": "36f784b0587bef7914ba143e9a7613089faf1f29956743d04e439058e6bfc6c9",
     "tests/characterization/faults.py": "167f0e7e58f1b4b443941735836b7e9ddd3aea112dac9e1846645dfc248ed177",
     "tests/fixtures/v0_1/adversarial/manifest.json": "51b7562ca1883312b1815eb95a2bc8afe4525c4b2a15b01cf78505233e763e3b"
   },

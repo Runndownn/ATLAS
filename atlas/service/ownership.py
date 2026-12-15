@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import errno
-import fcntl
 import json
 import os
 import stat
@@ -12,7 +11,107 @@ from enum import Enum
 from pathlib import Path
 from uuid import uuid4
 
+if os.name == "nt":  # pragma: no cover - exercised by the Windows CI lane
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+else:
+    import fcntl
+
 from atlas.service.config import DaemonConfig, DaemonConfigError
+
+
+if os.name == "nt":  # pragma: no cover - exercised by the Windows CI lane
+    class _WindowsOverlapped(ctypes.Structure):
+        _fields_ = [
+            ("internal", ctypes.c_void_p),
+            ("internal_high", ctypes.c_void_p),
+            ("offset", wintypes.DWORD),
+            ("offset_high", wintypes.DWORD),
+            ("event", wintypes.HANDLE),
+        ]
+
+
+    _KERNEL32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _KERNEL32.LockFileEx.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.POINTER(_WindowsOverlapped),
+    ]
+    _KERNEL32.LockFileEx.restype = wintypes.BOOL
+    _KERNEL32.UnlockFileEx.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.POINTER(_WindowsOverlapped),
+    ]
+    _KERNEL32.UnlockFileEx.restype = wintypes.BOOL
+
+    _LOCKFILE_FAIL_IMMEDIATELY = 0x00000001
+    _LOCKFILE_EXCLUSIVE_LOCK = 0x00000002
+    _ERROR_LOCK_VIOLATION = 33
+    _ERROR_SHARING_VIOLATION = 32
+
+
+def _acquire_platform_lock(fd: int, mode: "OwnershipMode") -> object | None:
+    """Acquire one non-blocking kernel lock byte for the ownership anchor."""
+
+    if os.name == "nt":  # pragma: no cover - exercised by the Windows CI lane
+        overlapped = _WindowsOverlapped()
+        flags = _LOCKFILE_FAIL_IMMEDIATELY
+        if mode is OwnershipMode.EXCLUSIVE:
+            flags |= _LOCKFILE_EXCLUSIVE_LOCK
+        locked = _KERNEL32.LockFileEx(
+            msvcrt.get_osfhandle(fd),
+            flags,
+            0,
+            1,
+            0,
+            ctypes.byref(overlapped),
+        )
+        if not locked:
+            error = ctypes.get_last_error()
+            if error in {_ERROR_LOCK_VIOLATION, _ERROR_SHARING_VIOLATION}:
+                raise OwnershipError("already_owned", "another local ATLAS owner is active")
+            raise OwnershipError(
+                "ownership_lock_failed",
+                f"service ownership lock could not be acquired (Windows error {error})",
+            )
+        return overlapped
+
+    operation = fcntl.LOCK_SH if mode is OwnershipMode.SHARED else fcntl.LOCK_EX
+    try:
+        fcntl.flock(fd, operation | fcntl.LOCK_NB)
+    except OSError as exc:
+        if exc.errno in {errno.EACCES, errno.EAGAIN}:
+            raise OwnershipError("already_owned", "another local ATLAS owner is active") from exc
+        raise OwnershipError("ownership_lock_failed", "service ownership lock could not be acquired") from exc
+    return None
+
+
+def _release_platform_lock(fd: int, lock_token: object | None) -> None:
+    """Release the platform lock while the descriptor is still valid."""
+
+    if os.name == "nt":  # pragma: no cover - exercised by the Windows CI lane
+        if lock_token is None:
+            return
+        unlocked = _KERNEL32.UnlockFileEx(
+            msvcrt.get_osfhandle(fd),
+            0,
+            1,
+            0,
+            ctypes.byref(lock_token),
+        )
+        if not unlocked:
+            error = ctypes.get_last_error()
+            raise OSError(error, f"Windows ownership lock release failed ({error})")
+        return
+
+    fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 class OwnershipMode(str, Enum):
@@ -31,11 +130,13 @@ class OwnershipError(RuntimeError):
 
 
 class LocalOwnershipGuard:
-    """Small POSIX advisory lock with fail-closed service-state checks.
+    """Small cross-platform advisory lock with fail-closed state checks.
 
     The descriptor remains open for the lifetime of the composition.  The
     lock file is retained after release as a bounded diagnostic anchor; lock
-    validity comes from the kernel descriptor, never from its contents.
+    validity comes from the kernel descriptor, never from its contents.  POSIX
+    hosts use ``flock``; Windows hosts use the native ``LockFileEx`` API so
+    the portable import and ownership boundary do not depend on ``fcntl``.
     """
 
     def __init__(self, lock_path: str | Path, *, actor: str, protocol_version: str = "1.0") -> None:
@@ -47,6 +148,7 @@ class LocalOwnershipGuard:
         self._owner_id = f"{os.getpid()}-{uuid4().hex}"
         self._fd: int | None = None
         self._mode: OwnershipMode | None = None
+        self._lock_token: object | None = None
 
     @property
     def lock_path(self) -> Path:
@@ -139,16 +241,12 @@ class LocalOwnershipGuard:
                 raise OwnershipError("invalid_ownership_lock", "service ownership lock is not a regular file")
             if stat.S_IMODE(info.st_mode) & 0o007:
                 raise OwnershipError("insecure_ownership_lock", "service ownership lock is accessible by other users")
-            os.fchmod(fd, 0o600)
-            operation = fcntl.LOCK_SH if mode is OwnershipMode.SHARED else fcntl.LOCK_EX
-            try:
-                fcntl.flock(fd, operation | fcntl.LOCK_NB)
-            except OSError as exc:
-                if exc.errno in {errno.EACCES, errno.EAGAIN}:
-                    raise OwnershipError("already_owned", "another local ATLAS owner is active") from exc
-                raise OwnershipError("ownership_lock_failed", "service ownership lock could not be acquired") from exc
+            if os.name != "nt":
+                os.fchmod(fd, 0o600)
+            lock_token = _acquire_platform_lock(fd, mode)
             self._fd = fd
             self._mode = mode
+            self._lock_token = lock_token
             if mode is OwnershipMode.EXCLUSIVE:
                 self._write_owner_record(fd)
         except BaseException:
@@ -171,11 +269,12 @@ class LocalOwnershipGuard:
 
     def release(self) -> None:
         fd, self._fd = self._fd, None
+        lock_token, self._lock_token = self._lock_token, None
         self._mode = None
         if fd is None:
             return
         try:
-            fcntl.flock(fd, fcntl.LOCK_UN)
+            _release_platform_lock(fd, lock_token)
         finally:
             os.close(fd)
 

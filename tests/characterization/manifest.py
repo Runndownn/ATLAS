@@ -16,7 +16,6 @@ from typing import Any, Iterable, Mapping
 
 from jsonschema import Draft202012Validator
 
-
 CHARACTERIZATION_DIR = Path(__file__).resolve().parent
 SCHEMA_PATH = CHARACTERIZATION_DIR / "manifest.schema.json"
 MANIFEST_PATH = CHARACTERIZATION_DIR.parent / "fixtures" / "v0_1" / "manifest.json"

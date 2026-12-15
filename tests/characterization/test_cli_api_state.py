@@ -25,7 +25,6 @@ from atlas.core.runtime import AtlasRuntime
 
 from .evidence_capture import authoritative_projection, capture_evidence
 
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TERMINAL_STATUSES = {
     PipelineStatus.COMPLETED.value,

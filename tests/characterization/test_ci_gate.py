@@ -10,7 +10,6 @@ import yaml
 
 from .ci_gate import BaselineGateError, build_report, validate_baseline
 
-
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "tests" / "fixtures" / "characterization-baseline.json"
 

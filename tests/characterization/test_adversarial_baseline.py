@@ -18,7 +18,12 @@ import pytest
 
 from atlas.core.event_bus import EventEnvelope, InMemoryEventBus
 from atlas.core.job_store import JobRecord, JobStore, PhaseRecord
-from atlas.core.orchestrator import PipelineConfig, PipelineOrchestrator, PipelinePhase, PipelineStatus
+from atlas.core.orchestrator import (
+    PipelineConfig,
+    PipelineOrchestrator,
+    PipelinePhase,
+    PipelineStatus,
+)
 from atlas.phases.analysis import AnalysisPhase
 from atlas.phases.extraction import ExtractionPhase
 from atlas.safety.archive_safety import ArchiveSafetyService, extract_manifest
@@ -31,7 +36,6 @@ from .faults import (
     ControlledBlockingHandler,
     SyntheticProcessInterruption,
 )
-
 
 ADV_ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "v0_1" / "adversarial"
 
