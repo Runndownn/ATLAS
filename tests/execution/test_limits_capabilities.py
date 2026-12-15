@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sys
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -117,6 +118,7 @@ def test_required_unavailable_network_control_blocks_untrusted_and_allows_explic
     assert reduced.control("network_isolation").status == "unavailable"
 
 
+@pytest.mark.skipif(os.name != "posix", reason="the process supervisor requires POSIX process-group controls")
 def test_supervisor_admission_applies_the_reduced_assurance_policy() -> None:
     registry, _ = _registry()
     spec = _spec(registry)

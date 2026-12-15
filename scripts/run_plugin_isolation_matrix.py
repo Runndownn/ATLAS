@@ -231,13 +231,20 @@ def _test_paths() -> tuple[list[str], list[dict[str, str]]]:
         "tests/execution/test_limits_capabilities.py",
         "tests/execution/test_artifact_access.py",
     ]
-    if os.name == "posix":
+    if sys.platform == "linux":
         return common + ["tests/execution/test_process_supervisor.py"], []
+    if os.name == "posix":
+        return common, [{
+            "scope": "tests/execution/test_process_supervisor.py",
+            "control": "process_observation",
+            "status": "reduced_assurance",
+            "reason": "hostile process and /proc resource probes are Linux-specific; the portable conformance lane remains explicit",
+        }]
     return common, [{
         "scope": "tests/execution/test_process_supervisor.py",
         "control": "process_tree",
         "status": "reduced_assurance",
-        "reason": "POSIX process groups are unavailable on this host; hostile tree tests are not silently treated as passed",
+        "reason": "platform process-tree controls are unavailable on this host; hostile tree tests are not silently treated as passed",
     }]
 
 
@@ -339,7 +346,12 @@ def _file_records(root: Path, paths: list[str]) -> list[dict[str, str]]:
     return records
 
 
-def _platform_matrix(platform_info: dict[str, str], test_status: str, tree_guaranteed: bool) -> list[dict[str, Any]]:
+def _platform_matrix(
+    platform_info: dict[str, str],
+    test_status: str,
+    tree_guaranteed: bool,
+    skipped: list[dict[str, str]],
+) -> list[dict[str, Any]]:
     current = platform_info["lane"]
     matrix: list[dict[str, Any]] = []
     for lane in MATRIX_LANES:
@@ -355,7 +367,7 @@ def _platform_matrix(platform_info: dict[str, str], test_status: str, tree_guara
             status = "fail"
         elif test_status == "not_run":
             status = "not_run"
-        elif not tree_guaranteed:
+        elif skipped or not tree_guaranteed:
             status = "reduced_assurance"
         else:
             status = "pass"
@@ -385,7 +397,7 @@ def build_report(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict[s
         overall_status = "fail"
     elif test_lane["status"] == "not_run":
         overall_status = "not_run"
-    elif platform_info["lane"] not in MATRIX_LANES or not tree_guaranteed:
+    elif test_lane["skipped"] or platform_info["lane"] not in MATRIX_LANES or not tree_guaranteed:
         overall_status = "reduced_assurance"
     else:
         overall_status = "pass"
@@ -394,7 +406,12 @@ def build_report(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict[s
         "generated_at": datetime.now(UTC).isoformat(),
         "overall_status": overall_status,
         "platform": platform_info,
-        "platform_matrix": _platform_matrix(platform_info, test_lane["status"], tree_guaranteed),
+        "platform_matrix": _platform_matrix(
+            platform_info,
+            test_lane["status"],
+            tree_guaranteed,
+            test_lane["skipped"],
+        ),
         "runtime": {
             "pytest_version": _pytest_version(),
             "python_version": platform_info["python_version"],
