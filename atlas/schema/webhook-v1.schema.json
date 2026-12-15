@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.invalid/schema/webhook-v1.schema.json",
+  "title": "ATLAS Webhook v1 persisted records",
+  "description": "Versioned subscription, delivery, and bounded-attempt records. Response bodies and secret values are intentionally not representable.",
+  "oneOf": [
+    { "$ref": "#/$defs/subscription" },
+    { "$ref": "#/$defs/delivery" },
+    { "$ref": "#/$defs/attempt" }
+  ],
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "subscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subscription_id",
+        "endpoint_url",
+        "secret_ref",
+        "event_classes",
+        "status",
+        "timeout_seconds",
+        "max_attempts",
+        "max_response_bytes",
+        "disable_after_failures",
+        "consecutive_failures",
+        "created_at",
+        "updated_at",
+        "disabled_at",
+        "schema_version",
+        "record_digest"
+      ],
+      "properties": {
+        "subscription_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "endpoint_url": { "type": "string", "pattern": "^https?://", "maxLength": 2048 },
+        "secret_ref": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$" },
+        "event_classes": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": { "enum": ["state_transition", "lifecycle", "control", "progress", "diagnostic"] }
+        },
+        "status": { "enum": ["active", "disabled"] },
+        "timeout_seconds": { "type": "number", "minimum": 0.1, "maximum": 120.0 },
+        "max_attempts": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "max_response_bytes": { "type": "integer", "minimum": 1, "maximum": 65536 },
+        "disable_after_failures": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "consecutive_failures": { "type": "integer", "minimum": 0 },
+        "created_at": { "$ref": "#/$defs/timestamp" },
+        "updated_at": { "$ref": "#/$defs/timestamp" },
+        "disabled_at": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "schema_version": { "const": "1.0" },
+        "record_digest": { "$ref": "#/$defs/digest" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "active" } } },
+          "then": { "properties": { "disabled_at": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "disabled" } } },
+          "then": { "properties": { "disabled_at": { "$ref": "#/$defs/timestamp" } } }
+        }
+      ]
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "delivery_id",
+        "subscription_id",
+        "event_id",
+        "stream_key",
+        "local_sequence",
+        "event_schema_version",
+        "body_digest",
+        "status",
+        "attempt_count",
+        "next_attempt_at",
+        "last_response_status",
+        "last_response_content_type",
+        "last_response_length",
+        "last_error_code",
+        "last_error_reason",
+        "created_at",
+        "updated_at",
+        "delivered_at",
+        "dead_lettered_at",
+        "schema_version",
+        "record_digest"
+      ],
+      "properties": {
+        "delivery_id": { "$ref": "#/$defs/digest" },
+        "subscription_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "event_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "stream_key": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "local_sequence": { "type": "integer", "minimum": 1 },
+        "event_schema_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "body_digest": { "$ref": "#/$defs/digest" },
+        "status": { "enum": ["pending", "in_flight", "delivered", "retry", "dead_letter", "unknown", "disabled"] },
+        "attempt_count": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "next_attempt_at": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "last_response_status": { "anyOf": [{ "type": "integer", "minimum": 100, "maximum": 599 }, { "type": "null" }] },
+        "last_response_content_type": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 256 }, { "type": "null" }] },
+        "last_response_length": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 65536 }, { "type": "null" }] },
+        "last_error_code": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 128 }, { "type": "null" }] },
+        "last_error_reason": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 512 }, { "type": "null" }] },
+        "created_at": { "$ref": "#/$defs/timestamp" },
+        "updated_at": { "$ref": "#/$defs/timestamp" },
+        "delivered_at": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "dead_lettered_at": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "schema_version": { "const": "1.0" },
+        "record_digest": { "$ref": "#/$defs/digest" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "delivered" } } },
+          "then": { "properties": { "delivered_at": { "$ref": "#/$defs/timestamp" } } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "dead_letter" } } },
+          "then": { "properties": { "dead_lettered_at": { "$ref": "#/$defs/timestamp" } } }
+        }
+      ]
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt_id",
+        "delivery_id",
+        "subscription_id",
+        "attempt_number",
+        "event_id",
+        "local_sequence",
+        "event_schema_version",
+        "body_digest",
+        "signed_at",
+        "nonce",
+        "status",
+        "started_at",
+        "finished_at",
+        "response_status",
+        "response_content_type",
+        "response_length",
+        "error_code",
+        "error_reason",
+        "schema_version",
+        "record_digest"
+      ],
+      "properties": {
+        "attempt_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "delivery_id": { "$ref": "#/$defs/digest" },
+        "subscription_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "attempt_number": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "event_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "local_sequence": { "type": "integer", "minimum": 1 },
+        "event_schema_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "body_digest": { "$ref": "#/$defs/digest" },
+        "signed_at": { "$ref": "#/$defs/timestamp" },
+        "nonce": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "status": { "enum": ["in_flight", "delivered", "retry", "dead_letter", "unknown", "disabled"] },
+        "started_at": { "$ref": "#/$defs/timestamp" },
+        "finished_at": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "response_status": { "anyOf": [{ "type": "integer", "minimum": 100, "maximum": 599 }, { "type": "null" }] },
+        "response_content_type": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 256 }, { "type": "null" }] },
+        "response_length": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 65536 }, { "type": "null" }] },
+        "error_code": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 128 }, { "type": "null" }] },
+        "error_reason": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 512 }, { "type": "null" }] },
+        "schema_version": { "const": "1.0" },
+        "record_digest": { "$ref": "#/$defs/digest" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "in_flight" } } },
+          "then": { "properties": { "finished_at": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["delivered", "retry", "dead_letter", "unknown", "disabled"] } } },
+          "then": { "properties": { "finished_at": { "$ref": "#/$defs/timestamp" } } }
+        }
+      ]
+    }
+  }
+}

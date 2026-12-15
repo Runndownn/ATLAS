@@ -1,0 +1,16 @@
+{
+  "schema": "atlas-state-sequence/v1",
+  "sequence_id": "terminal-and-fence-regressions-v1",
+  "actions": [
+    {"entity": "job", "mode": "legal", "target_index": 0},
+    {"entity": "job", "mode": "legal", "target_index": 0},
+    {"entity": "job", "mode": "legal", "target_index": 0},
+    {"entity": "job", "mode": "legal", "target_index": 0},
+    {"entity": "job", "mode": "legal", "target_index": 3},
+    {"entity": "job", "mode": "invalid_edge", "target_index": 0},
+    {"entity": "attempt", "mode": "missing_fence", "target_index": 0},
+    {"entity": "attempt", "mode": "legal", "target_index": 0},
+    {"entity": "attempt", "mode": "stale_fence", "target_index": 0},
+    {"entity": "attempt", "mode": "legal", "target_index": 0}
+  ]
+}

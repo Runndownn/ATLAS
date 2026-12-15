@@ -1,0 +1,1 @@
+"""Canonical status projection tests."""

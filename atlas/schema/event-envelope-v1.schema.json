@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.invalid/schema/event-envelope-v1.schema.json",
+  "title": "ATLAS Event Envelope v1",
+  "description": "A notification-only envelope for one immutable durable event.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_schema_version",
+    "payload_version",
+    "event_id",
+    "local_sequence",
+    "stream_key",
+    "event_class",
+    "occurred_at",
+    "recorded_at",
+    "correlation_id",
+    "causation_id",
+    "actor",
+    "job_id",
+    "phase_id",
+    "phase_run_id",
+    "attempt_id",
+    "work_id",
+    "content_id",
+    "payload",
+    "payload_digest",
+    "delivery_key",
+    "legacy_routing_key",
+    "routing_key",
+    "routing_mode"
+  ],
+  "properties": {
+    "schema_version": {"const": "atlas-events/v1"},
+    "event_schema_version": {"const": "1.0"},
+    "payload_version": {"type": "string", "minLength": 1, "maxLength": 64},
+    "event_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "local_sequence": {"type": "integer", "minimum": 1},
+    "stream_key": {"type": "string", "minLength": 1, "maxLength": 256},
+    "event_class": {
+      "type": "string",
+      "enum": ["state_transition", "lifecycle", "control", "progress", "diagnostic"]
+    },
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "recorded_at": {"type": "string", "format": "date-time"},
+    "correlation_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "causation_id": {"type": ["string", "null"], "maxLength": 256},
+    "actor": {"type": "string", "minLength": 1, "maxLength": 128},
+    "job_id": {"type": ["string", "null"], "maxLength": 256},
+    "phase_id": {"type": ["string", "null"], "maxLength": 256},
+    "phase_run_id": {"type": ["string", "null"], "maxLength": 256},
+    "attempt_id": {"type": ["string", "null"], "maxLength": 256},
+    "work_id": {"type": ["string", "null"], "maxLength": 256},
+    "content_id": {"type": ["string", "null"], "maxLength": 256},
+    "payload": {"type": "object", "maxProperties": 4096},
+    "payload_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "delivery_key": {"type": "string", "minLength": 1, "maxLength": 256},
+    "legacy_routing_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,255}$"
+    },
+    "routing_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,255}$"
+    },
+    "routing_mode": {"type": "string", "enum": ["legacy", "versioned"]}
+  }
+}

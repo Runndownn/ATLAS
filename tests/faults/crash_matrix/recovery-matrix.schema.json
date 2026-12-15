@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.local/schemas/recovery-matrix-1.0.json",
+  "title": "ATLAS recovery crash/replay matrix report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "fixture_version",
+    "database_schema_version",
+    "code_revision",
+    "runtime",
+    "semantics_schema_version",
+    "phases",
+    "operation_semantics",
+    "fault_points",
+    "cases",
+    "results",
+    "summary",
+    "report_digest"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "fixture_version": {"const": "atlas-recovery-matrix.v1"},
+    "database_schema_version": {"const": "33"},
+    "code_revision": {"type": "string", "minLength": 1, "maxLength": 128},
+    "runtime": {
+      "type": "object",
+      "required": ["python", "system", "machine", "implementation"],
+      "additionalProperties": false,
+      "properties": {
+        "python": {"type": "string"},
+        "system": {"type": "string"},
+        "machine": {"type": "string"},
+        "implementation": {"type": "string"}
+      }
+    },
+    "semantics_schema_version": {"const": "1.0"},
+    "phases": {"type": "array", "minItems": 6, "uniqueItems": true},
+    "operation_semantics": {"type": "array", "minItems": 1},
+    "fault_points": {"type": "array", "minItems": 1},
+    "cases": {"type": "array", "minItems": 1},
+    "results": {"type": "array", "minItems": 1},
+    "summary": {
+      "type": "object",
+      "required": ["total_cases", "passed_cases", "failed_cases", "all_cases_passed"],
+      "properties": {
+        "total_cases": {"type": "integer", "minimum": 1},
+        "passed_cases": {"type": "integer", "minimum": 0},
+        "failed_cases": {"type": "integer", "minimum": 0},
+        "all_cases_passed": {"type": "boolean"}
+      }
+    },
+    "report_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,64 @@
+{
+  "schema_version": "characterization-baseline-v0.1",
+  "baseline_id": "atlas-public-characterization-v0.1",
+  "adversarial_manifest": "tests/fixtures/v0_1/adversarial/manifest.json",
+  "required_test_paths": [
+    "tests/characterization/test_manifest.py",
+    "tests/characterization/test_cli_api_state.py",
+    "tests/characterization/test_adversarial_baseline.py"
+  ],
+  "required_case_ids": [
+    "archive-traversal",
+    "archive-absolute-name",
+    "archive-link-entry",
+    "archive-device-entry",
+    "archive-nested-depth",
+    "archive-compression-ratio",
+    "archive-declared-actual-mismatch",
+    "archive-partial-extraction",
+    "source-replacement",
+    "source-rename",
+    "source-truncation",
+    "source-symlink-swap",
+    "analyzer-zero-findings",
+    "analyzer-one-finding",
+    "analyzer-fifty-one-files",
+    "analyzer-conflicting-output",
+    "analyzer-malformed-output",
+    "analyzer-oversized-output",
+    "event-store-failure",
+    "same-process-control",
+    "second-process-control"
+  ],
+  "fixture_bounds": {
+    "max_bytes": 1048576,
+    "max_members": 128,
+    "max_depth": 8,
+    "max_runtime_seconds": 30
+  },
+  "source_hashes": {
+    "tests/characterization/manifest.schema.json": "fd3707269af64b7bd28ccacf3458f5e090014cf913d44c97b80a7da3a7253cd0",
+    "tests/characterization/manifest.py": "499ef6009a8e7975252871c48a0c874c03a4ad9a3477d544b0e195969668a297",
+    "tests/characterization/evidence_capture.py": "9b1cd304d779a24a752bb87b1bfbade3a9dbba0b806f66d75055f4dfb6ec39a0",
+    "tests/characterization/test_cli_api_state.py": "e2ceb6783f033f05d7969c321d53344b075c8b261d4b118126db73e05e40e07d",
+    "tests/characterization/test_adversarial_baseline.py": "c2a4c76589c4e352dec541748690773b7f0f50de516210bdcb48e33c75cd9f91",
+    "tests/characterization/faults.py": "38c1039e8865de91ea10c2bb1f137794a152749aec43cc883f7ec41a0b15f455",
+    "tests/fixtures/v0_1/adversarial/manifest.json": "51b7562ca1883312b1815eb95a2bc8afe4525c4b2a15b01cf78505233e763e3b"
+  },
+  "required_commands": [
+    "python -m pytest -q tests/characterization",
+    "python -m compileall -q tests/characterization",
+    "ruff check tests/characterization"
+  ],
+  "policy": {
+    "allow_unapproved_skips": false,
+    "max_report_bytes": 65536,
+    "artifact_retention": "failure-only",
+    "redaction": "bounded evidence capture and no secret-bearing fixtures"
+  },
+  "correction_policy": {
+    "target_expectation_updates_require": "changed invariant, reviewer decision, and refreshed source hashes",
+    "current_expectations_are_authoritative": true,
+    "baseline_owner": "ATLAS maintainer"
+  }
+}

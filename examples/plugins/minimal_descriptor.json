@@ -1,0 +1,30 @@
+{
+  "api_max_version": "1.0",
+  "api_min_version": "1.0",
+  "cacheable": true,
+  "capabilities": [],
+  "deterministic": true,
+  "input_artifact_types": ["file"],
+  "input_content_types": ["text/plain"],
+  "operation_semantics_digest": "7fa95be145c71224f474b468ed42771ac77e12d67ec1a9c28658b5587153ef2b",
+  "operation_semantics_id": "legacy.unknown",
+  "operation_semantics_version": "1.0.0",
+  "output_schema_versions": ["1.0"],
+  "plugin_id": "example.minimal",
+  "plugin_version": "1.0.0",
+  "provenance": {
+    "build_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "license": null,
+    "publisher": "ATLAS SDK example",
+    "source_ref": "synthetic://atlas-plugin-sdk/example"
+  },
+  "resources": {
+    "max_cpu_seconds": 5.0,
+    "max_memory_bytes": 16777216,
+    "max_processes": 0,
+    "max_temp_bytes": 1048576,
+    "timeout_seconds": 30.0
+  },
+  "schema_version": "1.0",
+  "supported_backends": ["in_process", "isolated_process"]
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.local/schema/job-status-v1.schema.json",
+  "title": "ATLAS canonical job status projection v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id", "root_id", "lifecycle_state", "status", "current_phase",
+    "state_version", "fencing_epoch", "availability", "source", "progress",
+    "phases", "current_attempt", "current_checkpoint", "pending_control",
+    "blockers", "retry", "claim", "work_items", "budget", "outbox",
+    "provenance", "publication", "events", "degradations", "projected_at",
+    "schema_version", "projection_digest"
+  ],
+  "properties": {
+    "job_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "root_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "lifecycle_state": {"type": "string", "minLength": 1, "maxLength": 256},
+    "status": {"type": "string", "minLength": 1, "maxLength": 256},
+    "current_phase": {"type": "string", "minLength": 1, "maxLength": 256},
+    "state_version": {"type": "integer", "minimum": 0},
+    "fencing_epoch": {"type": "integer", "minimum": 0},
+    "availability": {"$ref": "#/$defs/availability"},
+    "source": {"$ref": "#/$defs/section"},
+    "progress": {"$ref": "#/$defs/section"},
+    "phases": {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/phase"}},
+    "current_attempt": {"$ref": "#/$defs/section"},
+    "current_checkpoint": {"$ref": "#/$defs/section"},
+    "pending_control": {"$ref": "#/$defs/section"},
+    "blockers": {"$ref": "#/$defs/section"},
+    "retry": {"$ref": "#/$defs/section"},
+    "claim": {"$ref": "#/$defs/section"},
+    "work_items": {"$ref": "#/$defs/section"},
+    "budget": {"$ref": "#/$defs/section"},
+    "outbox": {"$ref": "#/$defs/section"},
+    "provenance": {"$ref": "#/$defs/section"},
+    "publication": {"$ref": "#/$defs/section"},
+    "events": {"$ref": "#/$defs/section"},
+    "degradations": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 256}},
+    "projected_at": {"type": "string", "format": "date-time"},
+    "schema_version": {"const": "1.0"},
+    "projection_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "$defs": {
+    "availability": {
+      "type": "string",
+      "enum": ["complete", "empty", "partial", "unavailable", "corrupt", "legacy"]
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "authority", "value", "reason", "schema_version"],
+      "properties": {
+        "state": {"$ref": "#/$defs/availability"},
+        "authority": {"type": "string", "minLength": 1, "maxLength": 256},
+        "value": {"type": "object"},
+        "reason": {"type": ["string", "null"], "maxLength": 256},
+        "schema_version": {"const": "1.0"}
+      }
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase_run_id", "phase", "ordinal", "state", "state_version", "fencing_epoch", "availability", "progress", "attempt", "checkpoint", "claim", "retry", "work", "degradations"],
+      "properties": {
+        "phase_run_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "phase": {"type": "string", "minLength": 1, "maxLength": 256},
+        "ordinal": {"type": "integer", "minimum": 0},
+        "state": {"type": "string", "minLength": 1, "maxLength": 256},
+        "state_version": {"type": "integer", "minimum": 0},
+        "fencing_epoch": {"type": "integer", "minimum": 0},
+        "availability": {"$ref": "#/$defs/availability"},
+        "progress": {"$ref": "#/$defs/section"},
+        "attempt": {"$ref": "#/$defs/section"},
+        "checkpoint": {"$ref": "#/$defs/section"},
+        "claim": {"$ref": "#/$defs/section"},
+        "retry": {"$ref": "#/$defs/section"},
+        "work": {"$ref": "#/$defs/section"},
+        "degradations": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 256}}
+      }
+    }
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.local/schemas/pipeline-definition-v1.schema.json",
+  "title": "ATLAS PipelineDefinitionV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "name", "source_ref", "metadata", "failure_policy", "phases"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "pipeline_id": {"type": "string", "minLength": 1},
+    "name": {"type": "string", "minLength": 1},
+    "source_ref": {"type": "string", "minLength": 1},
+    "metadata": {"type": "object"},
+    "failure_policy": {"enum": ["abort", "continue"]},
+    "phase_configs": {"$ref": "#/$defs/phase_configs"},
+    "phases": {
+      "type": "array",
+      "prefixItems": [
+        {"$ref": "#/$defs/reconnaissance"},
+        {"$ref": "#/$defs/fingerprinting"},
+        {"$ref": "#/$defs/structural_discovery"},
+        {"$ref": "#/$defs/controlled_extraction"},
+        {"$ref": "#/$defs/deep_understanding"},
+        {"$ref": "#/$defs/review_promotion"}
+      ],
+      "minItems": 6,
+      "maxItems": 6,
+      "items": false
+    }
+  },
+  "$defs": {
+    "phase_configs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "config_version": {"const": "1.0"},
+        "reconnaissance": {"$ref": "#/$defs/reconnaissance_config"},
+        "fingerprinting": {"$ref": "#/$defs/fingerprinting_config"},
+        "structural_discovery": {"$ref": "#/$defs/structural_discovery_config"},
+        "controlled_extraction": {"$ref": "#/$defs/controlled_extraction_config"},
+        "deep_understanding": {"$ref": "#/$defs/deep_understanding_config"},
+        "review_promotion": {"$ref": "#/$defs/review_promotion_config"},
+        "content_retention": {"$ref": "#/$defs/content_retention_config"}
+      }
+    },
+    "reconnaissance_config": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "max_depth": {"type": "integer", "minimum": 1},
+        "max_files": {"type": "integer", "minimum": 1},
+        "max_bytes": {"type": "integer", "minimum": 1},
+        "follow_symlinks": {"type": "boolean"},
+        "exclusions": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+      }
+    },
+    "fingerprinting_config": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "algorithms": {"type": "array", "minItems": 1, "items": {"enum": ["sha256", "blake3"]}, "uniqueItems": true},
+        "chunk_size": {"type": "integer", "minimum": 1},
+        "capture_mode": {"enum": ["metadata", "content"]}
+      }
+    },
+    "structural_discovery_config": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "inspect_nested": {"type": "boolean"},
+        "max_members": {"type": "integer", "minimum": 1},
+        "max_nested_depth": {"type": "integer", "minimum": 1},
+        "max_compression_ratio": {"type": "number", "minimum": 0},
+        "max_declared_bytes": {"type": "integer", "minimum": 1},
+        "max_actual_bytes": {"type": "integer", "minimum": 1},
+        "max_compressed_bytes": {"type": "integer", "minimum": 1},
+        "max_inspection_seconds": {"type": "number", "minimum": 0},
+        "max_cpu_seconds": {"type": "number", "minimum": 0},
+        "max_temp_bytes": {"type": "integer", "minimum": 1},
+        "max_inspection_queue": {"type": "integer", "minimum": 1}
+      }
+    },
+    "controlled_extraction_config": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "allow_overwrite": {"type": "boolean"},
+        "max_uncompressed_bytes": {"type": "integer", "minimum": 1},
+        "max_members": {"type": "integer", "minimum": 1},
+        "max_workspace_bytes": {"type": "integer", "minimum": 1}
+      }
+    },
+    "deep_understanding_config": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "plugin_names": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "max_findings": {"type": "integer", "minimum": 1},
+        "max_file_bytes": {"type": "integer", "minimum": 1},
+        "timeout_seconds": {"type": "number", "minimum": 0},
+        "plugin_policy_version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){1,2}$"}
+      }
+    },
+    "review_promotion_config": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "publication_enabled": {"type": "boolean"},
+        "require_human_review": {"type": "boolean"},
+        "max_evidence_items": {"type": "integer", "minimum": 1},
+        "max_promotion_candidates": {"type": "integer", "minimum": 1}
+      }
+    },
+    "content_retention_config": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "mode": {"enum": ["required", "preferred", "identity_only"]},
+        "provider": {"type": "string", "minLength": 1},
+        "quota_bytes": {"type": ["integer", "null"], "minimum": 1},
+        "policy_version": {"const": "1.0"}
+      }
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase", "mode", "required"],
+      "properties": {
+        "phase": {"type": "string"},
+        "mode": {"enum": ["enabled", "disabled", "inapplicable"]},
+        "required": {"type": "boolean"},
+        "reason": {"type": "string", "minLength": 1}
+      },
+      "allOf": [
+        {
+          "if": {"required": ["mode"], "properties": {"mode": {"const": "enabled"}}},
+          "then": {"not": {"required": ["reason"]}}
+        },
+        {
+          "if": {"required": ["mode"], "properties": {"mode": {"enum": ["disabled", "inapplicable"]}}},
+          "then": {"required": ["reason"], "properties": {"required": {"const": false}}}
+        }
+      ]
+    },
+    "reconnaissance": {"allOf": [{"$ref": "#/$defs/phase"}, {"properties": {"phase": {"const": "reconnaissance"}}}]},
+    "fingerprinting": {"allOf": [{"$ref": "#/$defs/phase"}, {"properties": {"phase": {"const": "fingerprinting"}}}]},
+    "structural_discovery": {"allOf": [{"$ref": "#/$defs/phase"}, {"properties": {"phase": {"const": "structural_discovery"}}}]},
+    "controlled_extraction": {"allOf": [{"$ref": "#/$defs/phase"}, {"properties": {"phase": {"const": "controlled_extraction"}}}]},
+    "deep_understanding": {"allOf": [{"$ref": "#/$defs/phase"}, {"properties": {"phase": {"const": "deep_understanding"}}}]},
+    "review_promotion": {"allOf": [{"$ref": "#/$defs/phase"}, {"properties": {"phase": {"const": "review_promotion"}}}]}
+  }
+}

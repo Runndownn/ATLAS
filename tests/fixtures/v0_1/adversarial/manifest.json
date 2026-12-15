@@ -1,0 +1,35 @@
+{
+  "manifest_version": "0.1",
+  "fixture_root": "tests/fixtures/v0_1/adversarial",
+  "safety_policy": {
+    "max_bytes": 1048576,
+    "max_members": 128,
+    "max_depth": 8,
+    "max_runtime_seconds": 30,
+    "network": "disabled",
+    "payload_policy": "inert synthetic bytes only; no executable or destructive content"
+  },
+  "cases": [
+    {"case_id": "archive-traversal", "category": "archive", "outcome": "reproducible"},
+    {"case_id": "archive-absolute-name", "category": "archive", "outcome": "reproducible"},
+    {"case_id": "archive-link-entry", "category": "archive", "outcome": "reproducible"},
+    {"case_id": "archive-device-entry", "category": "archive", "outcome": "reproducible"},
+    {"case_id": "archive-nested-depth", "category": "archive", "outcome": "reproducible"},
+    {"case_id": "archive-compression-ratio", "category": "archive", "outcome": "reproducible"},
+    {"case_id": "archive-declared-actual-mismatch", "category": "archive", "outcome": "capability-limited-investigation"},
+    {"case_id": "archive-partial-extraction", "category": "archive", "outcome": "reproducible"},
+    {"case_id": "source-replacement", "category": "mutation", "outcome": "reproducible"},
+    {"case_id": "source-rename", "category": "mutation", "outcome": "reproducible"},
+    {"case_id": "source-truncation", "category": "mutation", "outcome": "reproducible"},
+    {"case_id": "source-symlink-swap", "category": "mutation", "outcome": "capability-limited-investigation"},
+    {"case_id": "analyzer-zero-findings", "category": "analyzer", "outcome": "reproducible"},
+    {"case_id": "analyzer-one-finding", "category": "analyzer", "outcome": "reproducible"},
+    {"case_id": "analyzer-fifty-one-files", "category": "analyzer", "outcome": "reproducible"},
+    {"case_id": "analyzer-conflicting-output", "category": "analyzer", "outcome": "reproducible"},
+    {"case_id": "analyzer-malformed-output", "category": "analyzer", "outcome": "reproducible"},
+    {"case_id": "analyzer-oversized-output", "category": "analyzer", "outcome": "reproducible"},
+    {"case_id": "event-store-failure", "category": "fault", "outcome": "reproducible"},
+    {"case_id": "same-process-control", "category": "control", "outcome": "reproducible"},
+    {"case_id": "second-process-control", "category": "control", "outcome": "reproducible"}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema": "atlas-state-sequence-manifest/v1",
+  "max_steps": 24,
+  "provenance": {
+    "origin": "synthetic-regression",
+    "sensitivity": "public",
+    "license": "MIT"
+  },
+  "fixtures": [
+    {
+      "fixture_id": "terminal-and-fence-regressions-v1",
+      "path": "terminal_and_fence_regressions.json",
+      "sha256": "241003acc3f3ddd069a8671180ca7c3bcc8a91939005533770c1a0136a48f4d4"
+    }
+  ]
+}

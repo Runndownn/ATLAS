@@ -1,0 +1,521 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.local/schemas/characterization-manifest-v0.1.schema.json",
+  "title": "ATLAS characterization fixture manifest v0.1",
+  "description": "Deterministic, sanitized metadata for current-behavior characterization before production corrections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_version",
+    "suite_id",
+    "provenance",
+    "normalization",
+    "fixtures"
+  ],
+  "properties": {
+    "manifest_version": {
+      "type": "string",
+      "const": "0.1"
+    },
+    "suite_id": {
+      "type": "string",
+      "const": "atlas-current-behavior-v0_1"
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    },
+    "normalization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "timestamp_tokens",
+        "root_token",
+        "uuid_fields",
+        "path_policy",
+        "ordering_policy"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "const": "1"
+        },
+        "timestamp_tokens": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "root_token": {
+          "type": "string",
+          "const": "<TEMP_ROOT>"
+        },
+        "uuid_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "path_policy": {
+          "type": "string",
+          "const": "replace-only-test-owned-root; preserve-outside-root-and-escape-evidence"
+        },
+        "ordering_policy": {
+          "type": "string",
+          "const": "fixture-id-and-explicit-order-fields-only"
+        }
+      }
+    },
+    "fixtures": {
+      "type": "array",
+      "minItems": 15,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/fixture"
+      }
+    }
+  },
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\u0000)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+    },
+    "gapId": {
+      "type": "string",
+      "pattern": "^GAP-(?:00[1-9]|01[0-5])$"
+    },
+    "requirementId": {
+      "type": "string",
+      "pattern": "^REQ-\\d{3}$"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseline_id",
+        "fixture_origin",
+        "origin_description",
+        "secret_policy"
+      ],
+      "properties": {
+        "baseline_id": {
+          "type": "string",
+          "const": "atlas-public-characterization-v0.1"
+        },
+        "fixture_origin": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "origin_description": {
+          "type": "string",
+          "const": "Public, bounded, synthetic characterization scenarios maintained with the test suite."
+        },
+        "secret_policy": {
+          "type": "string",
+          "const": "synthetic-only; no credentials, tokens, private keys, production paths, or network access"
+        }
+      }
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture_id",
+        "gap_ids",
+        "requirement_ids",
+        "evidence_status",
+        "description",
+        "setup",
+        "invocation",
+        "expected_current",
+        "expected_target",
+        "assertions",
+        "cleanup",
+        "capabilities",
+        "provenance",
+        "change_control"
+      ],
+      "properties": {
+        "fixture_id": {
+          "type": "string",
+          "pattern": "^GAP-(?:00[1-9]|01[0-5])-[a-z0-9-]+$"
+        },
+        "gap_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gapId"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/requirementId"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "evidence_status": {
+          "type": "string",
+          "enum": [
+            "UNRESOLVED_RUNTIME_EVIDENCE",
+            "CHARACTERIZED",
+            "INSUFFICIENT_EVIDENCE"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "setup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "root",
+            "source",
+            "directories",
+            "files",
+            "database",
+            "network",
+            "input_limits"
+          ],
+          "properties": {
+            "root": {
+              "type": "string",
+              "const": "test-owned-temp-root"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["relative_path", "exists", "kind"],
+              "properties": {
+                "relative_path": {
+                  "$ref": "#/$defs/relativePath"
+                },
+                "exists": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["directory", "file", "missing", "symlink", "synthetic"]
+                }
+              }
+            },
+            "directories": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/relativePath"
+              },
+              "uniqueItems": true
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["relative_path", "content", "encoding"],
+                "properties": {
+                  "relative_path": {
+                    "$ref": "#/$defs/relativePath"
+                  },
+                  "content": {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  "encoding": {
+                    "type": "string",
+                    "const": "utf-8"
+                  }
+                }
+              },
+              "maxItems": 32,
+              "uniqueItems": true
+            },
+            "database": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["relative_path", "disposable"],
+              "properties": {
+                "relative_path": {
+                  "$ref": "#/$defs/relativePath"
+                },
+                "disposable": {
+                  "type": "boolean",
+                  "const": true
+                }
+              }
+            },
+            "network": {
+              "type": "string",
+              "const": "disabled"
+            },
+            "input_limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max_bytes", "max_entries", "max_depth"],
+              "properties": {
+                "max_bytes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1048576
+                },
+                "max_entries": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 256
+                },
+                "max_depth": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16
+                }
+              }
+            },
+            "failure_injection": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        },
+        "invocation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["surface", "operation", "arguments", "network"],
+          "properties": {
+            "surface": {
+              "type": "string",
+              "enum": ["python_api", "cli", "state_store", "fixture_only", "subprocess_plugin"]
+            },
+            "operation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "arguments": {
+              "type": "object"
+            },
+            "network": {
+              "type": "string",
+              "const": "disabled"
+            }
+          }
+        },
+        "expected_current": {
+          "$ref": "#/$defs/expectation"
+        },
+        "expected_target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["classification", "observable", "verification_task", "implementation_status"],
+          "properties": {
+            "classification": {
+              "type": "string",
+              "const": "TARGET_BEHAVIOR"
+            },
+            "observable": {
+              "type": "string",
+              "minLength": 1
+            },
+            "verification_task": {
+              "type": "string",
+              "pattern": "^T\\d+\\.\\d+\\.\\d+$"
+            },
+            "implementation_status": {
+              "type": "string",
+              "enum": ["NOT_IMPLEMENTED", "PARTIALLY_IMPLEMENTED", "IMPLEMENTED"]
+            }
+          }
+        },
+        "assertions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["database", "events", "filesystem", "cleanup", "behavioral"],
+          "properties": {
+            "database": {
+              "$ref": "#/$defs/assertionList"
+            },
+            "events": {
+              "$ref": "#/$defs/assertionList"
+            },
+            "filesystem": {
+              "$ref": "#/$defs/assertionList"
+            },
+            "cleanup": {
+              "$ref": "#/$defs/assertionList"
+            },
+            "behavioral": {
+              "$ref": "#/$defs/assertionList"
+            }
+          }
+        },
+        "cleanup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["root", "allowed_paths", "on_failure", "must_not_delete"],
+          "properties": {
+            "root": {
+              "type": "string",
+              "const": "test-owned-temp-root"
+            },
+            "allowed_paths": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/relativePath"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "on_failure": {
+              "type": "string",
+              "enum": ["retain-redacted-diagnostics-under-root", "fail-test-and-retain-redacted-diagnostics"]
+            },
+            "must_not_delete": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/relativePath"
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["platforms", "symlink", "permission_controls", "mounts", "network"],
+          "properties": {
+            "platforms": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["linux", "macos", "windows", "container", "any"]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "symlink": {
+              "type": "string",
+              "enum": ["required", "optional", "not-required", "investigate"]
+            },
+            "permission_controls": {
+              "type": "string",
+              "enum": ["required", "optional", "not-required", "investigate"]
+            },
+            "mounts": {
+              "type": "string",
+              "enum": ["required", "optional", "not-required", "investigate"]
+            },
+            "network": {
+              "type": "string",
+              "const": "disabled"
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source_refs", "sanitized", "max_input_bytes", "max_input_entries"],
+          "properties": {
+            "source_refs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "sanitized": {
+              "type": "boolean",
+              "const": true
+            },
+            "max_input_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1048576
+            },
+            "max_input_entries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 256
+            }
+          }
+        },
+        "change_control": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["correction_task_ids", "reviewer_role", "approval_required", "policy"],
+          "properties": {
+            "correction_task_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^T\\d+\\.\\d+\\.\\d+$"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "reviewer_role": {
+              "type": "string",
+              "const": "ATLAS architecture and evidence reviewer"
+            },
+            "approval_required": {
+              "type": "boolean",
+              "const": true
+            },
+            "policy": {
+              "type": "string",
+              "const": "Expectation changes require a linked correction task, updated evidence, reviewer approval, and a retained before/after diff."
+            }
+          }
+        }
+      }
+    },
+    "expectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["classification", "status", "observable", "evidence_status"],
+      "properties": {
+        "classification": {
+          "type": "string",
+          "const": "CURRENT_DEFECT"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observable": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_status": {
+          "type": "string",
+          "const": "UNRESOLVED_RUNTIME_EVIDENCE"
+        }
+      }
+    },
+    "assertionList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}

@@ -6,8 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -24,12 +29,123 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -e ".[dev]"
+        pip install -e ".[dev,rest]"
+        python -m pip check
+        python -c "import httpx, hypothesis, jsonschema, pytest, pytest_asyncio, yaml; print('ATLAS CI dependencies imported')"
+        python -m pip check
+        python -c "import httpx, hypothesis, jsonschema, pytest, pytest_asyncio, yaml; print('ATLAS CI dependencies imported')"
+
+    - name: Run lifecycle state-machine verification
+      run: python -m pytest -q tests/state_machine
 
     - name: Run tests
-      run: python -m pytest tests/ -v --cov=atlas --cov-report=xml
+      shell: bash
+      run: |
+        mkdir -p test-artifacts
+        set +e
+        python -m pytest tests/ -v --cov=atlas --cov-report=xml --junitxml=test-artifacts/full-junit.xml
+        pytest_status=$?
+        if [ "$pytest_status" -ne 0 ]; then
+          python - <<'PY'
+        import xml.etree.ElementTree as ET
+
+        root = ET.parse("test-artifacts/full-junit.xml").getroot()
+        for case in root.iter("testcase"):
+            failure = case.find("failure")
+            error = case.find("error")
+            if failure is not None or error is not None:
+                classname = case.get("classname", "unknown")
+                name = case.get("name", "unknown")
+                print(f"::error title=pytest failure::{classname}::{name}")
+                raw_detail = (failure.text if failure is not None else (error.text if error is not None else "")) or ""
+                detail = " ".join(raw_detail.split())
+                detail = detail.replace("::", "")[:2000]
+                if detail:
+                    print(f"::error title=pytest failure detail::{classname}::{name}::{detail}")
+        PY
+        fi
+        exit "$pytest_status"
 
     - name: Upload coverage
       uses: codecov/codecov-action@v4
       with:
         file-uploader-only: true
+
+  characterization:
+    name: Characterization and correction gate
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.13"]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e ".[dev,rest]"
+
+    - name: Run characterization, deterministic, and correction gates
+      id: characterization
+      shell: bash
+      run: |
+        mkdir -p test-artifacts
+        set +e
+        python -m pytest -q tests/characterization --junitxml=test-artifacts/characterization-junit.xml
+        pytest_status=$?
+        if [ "$pytest_status" -ne 0 ]; then
+          python - <<'PY'
+        import xml.etree.ElementTree as ET
+
+        root = ET.parse("test-artifacts/characterization-junit.xml").getroot()
+        for case in root.iter("testcase"):
+            if case.find("failure") is not None or case.find("error") is not None:
+                classname = case.get("classname", "unknown")
+                name = case.get("name", "unknown")
+                print(f"::error title=characterization failure::{classname}::{name}")
+        PY
+        fi
+        python -m compileall -q tests/characterization
+        compile_status=$?
+        ruff_output=$(ruff check tests/characterization 2>&1)
+        lint_status=$?
+        printf '%s\n' "$ruff_output"
+        if [ "$lint_status" -ne 0 ]; then
+          while IFS= read -r line; do
+            [ -n "$line" ] && echo "::error title=characterization lint::$line"
+          done <<< "$ruff_output"
+        fi
+        python -m tests.characterization.ci_gate --output test-artifacts/characterization-report.json
+        gate_status=$?
+        if [ "$gate_status" -ne 0 ]; then
+          echo "::error title=characterization gate::baseline correction gate failed"
+        fi
+
+        if [ "$pytest_status" -ne 0 ]; then
+          exit "$pytest_status"
+        fi
+        if [ "$compile_status" -ne 0 ]; then
+          exit "$compile_status"
+        fi
+        if [ "$lint_status" -ne 0 ]; then
+          exit "$lint_status"
+        fi
+        exit "$gate_status"
+
+    - name: Upload characterization evidence on failure
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: atlas-characterization-${{ matrix.python-version }}
+        path: test-artifacts/
+        if-no-files-found: error
+        retention-days: 14

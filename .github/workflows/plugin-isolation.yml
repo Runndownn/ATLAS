@@ -1,0 +1,81 @@
+name: Plugin isolation matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolation:
+    name: Isolation / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: macos-latest
+            python-version: "3.13"
+          - os: windows-latest
+            python-version: "3.13"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run isolation conformance matrix
+        run: python scripts/run_plugin_isolation_matrix.py --run-tests --output "test-artifacts/plugin-isolation-${{ matrix.os }}.json"
+
+      - name: Summarize Windows isolation evidence
+        if: always() && matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $path = "test-artifacts/plugin-isolation-${{ matrix.os }}.json"
+          if (-not (Test-Path $path)) {
+            Write-Output "::error title=isolation evidence::report missing after the matrix command"
+            exit 0
+          }
+          $report = Get-Content $path -Raw | ConvertFrom-Json
+          if ($report.runner_error) {
+            Write-Output "::error title=isolation runner::$($report.runner_error)"
+          }
+          if ($report.test_lane.runner_error) {
+            Write-Output "::error title=isolation test lane::$($report.test_lane.runner_error)"
+          }
+          if ($report.test_lane.status -eq "failed") {
+            $tail = [string]$report.test_lane.stderr_tail
+            if ([string]::IsNullOrWhiteSpace($tail)) {
+              $tail = [string]$report.test_lane.stdout_tail
+            }
+            $tail = $tail.Replace("::", "").Replace("`r", " ").Replace("`n", " ")
+            if ($tail.Length -gt 2000) {
+              $tail = $tail.Substring($tail.Length - 2000)
+            }
+            Write-Output "::error title=isolation test lane::status=$($report.test_lane.status); returncode=$($report.test_lane.returncode); tail=$tail"
+          }
+          Write-Output "isolation status: $($report.overall_status)"
+
+      - name: Upload isolation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-plugin-isolation-${{ matrix.os }}
+          path: test-artifacts/
+          if-no-files-found: error
+          retention-days: 14

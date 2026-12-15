@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.invalid/schema/health-v1.schema.json",
+  "title": "ATLAS Health Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "reason_catalog_version",
+    "liveness",
+    "readiness",
+    "checks",
+    "evaluated_at",
+    "report_digest"
+  ],
+  "properties": {
+    "schema_version": {"const": "atlas-health/v1"},
+    "reason_catalog_version": {"type": "string", "minLength": 1, "maxLength": 32},
+    "liveness": {"type": "boolean"},
+    "readiness": {"type": "boolean"},
+    "evaluated_at": {"type": "string", "format": "date-time"},
+    "report_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "checks": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status", "required", "reason_code", "recovery_action", "observed"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 256},
+          "status": {"enum": ["healthy", "degraded", "failed", "unknown"]},
+          "required": {"type": "boolean"},
+          "reason_code": {"type": "string", "minLength": 1, "maxLength": 256},
+          "recovery_action": {"type": "string", "minLength": 1, "maxLength": 512},
+          "observed": {"type": "object", "maxProperties": 32}
+        }
+      }
+    }
+  }
+}

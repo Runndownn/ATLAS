@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
-# Maximum path length (prevent buffer overflow / DoS)
-MAX_PATH_LENGTH = 4096
-# Maximum number of path components
-MAX_PATH_COMPONENTS = 255
+from atlas.safety.source_access import MAX_PATH_COMPONENTS, MAX_PATH_LENGTH, normalize_local_locator
 
 # Path patterns that are inherently risky
 RISKY_PATTERNS = [
@@ -49,7 +45,7 @@ class PathSafetyService:
         max_depth: int = 32,
         max_path_length: int = MAX_PATH_LENGTH,
     ):
-        self._root = Path(root_path).resolve()
+        self._root = Path(normalize_local_locator(str(root_path))).resolve()
         self._max_depth = max_depth
         self._max_path_length = max_path_length
 
@@ -60,6 +56,32 @@ class PathSafetyService:
         # Check raw path length
         raw_path = str(path_obj)
         path_too_long = len(raw_path) > self._max_path_length
+
+        if len(path_obj.parts) > MAX_PATH_COMPONENTS:
+            return PathSafetyReport(
+                safe=False,
+                resolved_path="",
+                is_within_root=False,
+                max_depth_exceeded=False,
+                path_too_long=path_too_long,
+                risky_patterns=[],
+                depth=0,
+                error="source_access.path_components_exceeded: path has too many components",
+            )
+
+        try:
+            normalize_local_locator(raw_path)
+        except ValueError as exc:
+            return PathSafetyReport(
+                safe=False,
+                resolved_path="",
+                is_within_root=False,
+                max_depth_exceeded=False,
+                path_too_long=path_too_long,
+                risky_patterns=[],
+                depth=0,
+                error=str(exc),
+            )
 
         # Resolve and check containment
         try:

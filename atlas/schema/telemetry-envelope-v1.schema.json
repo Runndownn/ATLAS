@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.invalid/schema/telemetry-envelope-v1.schema.json",
+  "title": "ATLAS Structured Telemetry Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "timestamp",
+    "severity",
+    "code",
+    "message_template",
+    "component",
+    "actor",
+    "correlation_id",
+    "causation_id",
+    "job_id",
+    "phase_id",
+    "phase_run_id",
+    "attempt_id",
+    "work_id",
+    "control_id",
+    "event_id",
+    "request_id",
+    "attributes",
+    "record_digest"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "severity": {"enum": ["debug", "info", "warning", "error", "critical"]},
+    "code": {"type": "string", "pattern": "^[a-z][a-z0-9._:-]{0,127}$"},
+    "message_template": {"type": "string", "minLength": 1, "maxLength": 512},
+    "component": {"type": "string", "pattern": "^[a-z][a-z0-9._:-]{0,127}$"},
+    "actor": {"type": ["string", "null"], "maxLength": 256},
+    "correlation_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "causation_id": {"type": ["string", "null"], "maxLength": 256},
+    "job_id": {"type": ["string", "null"], "maxLength": 256},
+    "phase_id": {"type": ["string", "null"], "maxLength": 256},
+    "phase_run_id": {"type": ["string", "null"], "maxLength": 256},
+    "attempt_id": {"type": ["string", "null"], "maxLength": 256},
+    "work_id": {"type": ["string", "null"], "maxLength": 256},
+    "control_id": {"type": ["string", "null"], "maxLength": 256},
+    "event_id": {"type": ["string", "null"], "maxLength": 256},
+    "request_id": {"type": ["string", "null"], "maxLength": 256},
+    "attributes": {
+      "type": "object",
+      "maxProperties": 64,
+      "additionalProperties": true
+    },
+    "record_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

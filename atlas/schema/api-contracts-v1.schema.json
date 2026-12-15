@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.invalid/schema/api-contracts-v1.schema.json",
+  "title": "ATLAS transport-neutral API contracts v1",
+  "oneOf": [
+    {"$ref": "#/$defs/command_request"},
+    {"$ref": "#/$defs/command_response"},
+    {"$ref": "#/$defs/problem"},
+    {"$ref": "#/$defs/pagination"},
+    {"$ref": "#/$defs/status_response"}
+  ],
+  "$defs": {
+    "command_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope"],
+      "properties": {
+        "scope": {"enum": ["submission", "job", "phase", "attempt"]},
+        "job_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "phase_run_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "attempt_id": {"type": "string", "minLength": 1, "maxLength": 256}
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "version"],
+      "properties": {
+        "state": {"type": "string", "minLength": 1, "maxLength": 256},
+        "version": {"type": "integer", "minimum": 0}
+      }
+    },
+    "command_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "request_id", "action", "target", "idempotency_key",
+        "actor", "reason", "expected", "payload"
+      ],
+      "properties": {
+        "schema_version": {"const": "atlas-api/v1"},
+        "request_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "action": {"enum": ["submit", "pause", "resume", "cancel", "retry", "reconcile", "review"]},
+        "target": {"$ref": "#/$defs/command_target"},
+        "idempotency_key": {"type": "string", "minLength": 1, "maxLength": 256},
+        "actor": {"type": "string", "minLength": 1, "maxLength": 256},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "expected": {"anyOf": [{"$ref": "#/$defs/expected"}, {"type": "null"}]},
+        "payload": {"type": "object", "maxProperties": 128},
+        "correlation_id": {"type": ["string", "null"], "minLength": 1, "maxLength": 256},
+        "request_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "command_projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command_id", "action", "target", "actor", "correlation_id", "idempotency_key",
+        "expected_state", "expected_version", "state", "result_code", "result_digest",
+        "result_ref_present", "request_digest", "record_digest", "schema_version"
+      ],
+      "properties": {
+        "command_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "action": {"type": "string", "minLength": 1, "maxLength": 64},
+        "target": {"type": "object"},
+        "actor": {"type": "string", "minLength": 1, "maxLength": 256},
+        "correlation_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "idempotency_key": {"type": "string", "minLength": 1, "maxLength": 256},
+        "expected_state": {"type": ["string", "null"]},
+        "expected_version": {"type": ["integer", "null"], "minimum": 0},
+        "state": {"enum": ["pending", "applied", "rejected", "conflict"]},
+        "result_code": {"type": ["string", "null"]},
+        "result_digest": {"type": ["string", "null"]},
+        "result_ref_present": {"type": "boolean"},
+        "result_ref": {"type": "string"},
+        "result_ref_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "request_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "record_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "schema_version": {"type": "string", "minLength": 1}
+      }
+    },
+    "command_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "request_id", "command_id", "outcome", "state", "http_status", "command"],
+      "properties": {
+        "schema_version": {"const": "atlas-api/v1"},
+        "request_id": {"type": "string", "minLength": 1},
+        "command_id": {"type": "string", "minLength": 1},
+        "outcome": {"enum": ["accepted", "succeeded", "rejected", "conflict"]},
+        "state": {"enum": ["pending", "applied", "rejected", "conflict"]},
+        "http_status": {"type": "integer", "minimum": 200, "maximum": 599},
+        "command": {"$ref": "#/$defs/command_projection"}
+      }
+    },
+    "problem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "code", "message", "http_status", "retryable", "request_id", "field"],
+      "properties": {
+        "schema_version": {"const": "atlas-api/problem/v1"},
+        "code": {"type": "string", "minLength": 1, "maxLength": 128},
+        "message": {"type": "string", "minLength": 1, "maxLength": 256},
+        "http_status": {"type": "integer", "minimum": 400, "maximum": 599},
+        "retryable": {"type": "boolean"},
+        "request_id": {"type": ["string", "null"]},
+        "field": {"type": ["string", "null"]}
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": {"const": "atlas-api/pagination/v1"},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "cursor": {"type": ["string", "null"]},
+        "state": {"type": ["string", "null"]},
+        "phase": {"type": ["string", "null"]}
+      }
+    },
+    "status_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "request_id", "payload"],
+      "properties": {
+        "schema_version": {"const": "atlas-api/status/v1"},
+        "request_id": {"type": ["string", "null"]},
+        "payload": {"$ref": "#/$defs/status_payload"}
+      }
+    },
+    "status_section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "authority", "value", "reason", "schema_version"],
+      "properties": {
+        "state": {"enum": ["complete", "empty", "partial", "unavailable", "corrupt", "legacy"]},
+        "authority": {"type": "string", "minLength": 1, "maxLength": 256},
+        "value": {"type": "object"},
+        "reason": {"type": ["string", "null"], "maxLength": 256},
+        "schema_version": {"const": "1.0"}
+      }
+    },
+    "status_phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase_run_id", "phase", "ordinal", "state", "state_version", "availability",
+        "progress", "attempt", "checkpoint", "claim", "retry", "work", "degradations"
+      ],
+      "properties": {
+        "phase_run_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "phase": {"type": "string", "minLength": 1, "maxLength": 256},
+        "ordinal": {"type": "integer", "minimum": 0},
+        "state": {"type": "string", "minLength": 1, "maxLength": 256},
+        "state_version": {"type": "integer", "minimum": 0},
+        "availability": {"enum": ["complete", "empty", "partial", "unavailable", "corrupt", "legacy"]},
+        "progress": {"$ref": "#/$defs/status_section"},
+        "attempt": {"$ref": "#/$defs/status_section"},
+        "checkpoint": {"$ref": "#/$defs/status_section"},
+        "claim": {"$ref": "#/$defs/status_section"},
+        "retry": {"$ref": "#/$defs/status_section"},
+        "work": {"$ref": "#/$defs/status_section"},
+        "degradations": {
+          "type": "array", "maxItems": 128, "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 256}
+        }
+      }
+    },
+    "status_job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "job_id", "root_id", "lifecycle_state", "status", "current_phase", "state_version",
+        "availability", "source", "progress", "phases", "current_attempt", "current_checkpoint",
+        "pending_control", "blockers", "retry", "claim", "work_items", "budget", "outbox",
+        "provenance", "publication", "events", "degradations", "projected_at", "schema_version",
+        "projection_digest", "external_schema_version"
+      ],
+      "properties": {
+        "job_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "root_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "lifecycle_state": {"type": "string", "minLength": 1, "maxLength": 256},
+        "status": {"type": "string", "minLength": 1, "maxLength": 256},
+        "current_phase": {"type": "string", "minLength": 1, "maxLength": 256},
+        "state_version": {"type": "integer", "minimum": 0},
+        "availability": {"enum": ["complete", "empty", "partial", "unavailable", "corrupt", "legacy"]},
+        "source": {"$ref": "#/$defs/status_section"},
+        "progress": {"$ref": "#/$defs/status_section"},
+        "phases": {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/status_phase"}},
+        "current_attempt": {"$ref": "#/$defs/status_section"},
+        "current_checkpoint": {"$ref": "#/$defs/status_section"},
+        "pending_control": {"$ref": "#/$defs/status_section"},
+        "blockers": {"$ref": "#/$defs/status_section"},
+        "retry": {"$ref": "#/$defs/status_section"},
+        "claim": {"$ref": "#/$defs/status_section"},
+        "work_items": {"$ref": "#/$defs/status_section"},
+        "budget": {"$ref": "#/$defs/status_section"},
+        "outbox": {"$ref": "#/$defs/status_section"},
+        "provenance": {"$ref": "#/$defs/status_section"},
+        "publication": {"$ref": "#/$defs/status_section"},
+        "events": {"$ref": "#/$defs/status_section"},
+        "degradations": {
+          "type": "array", "maxItems": 128, "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 256}
+        },
+        "projected_at": {"type": "string", "format": "date-time"},
+        "schema_version": {"const": "1.0"},
+        "projection_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "external_schema_version": {"const": "atlas-status-public/v1"}
+      }
+    },
+    "status_page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "items", "next_cursor", "limit", "cursor", "filters", "snapshot_at"],
+      "properties": {
+        "schema_version": {"const": "atlas-status-public/v1"},
+        "items": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/status_job"}},
+        "next_cursor": {"type": ["string", "null"], "maxLength": 2048},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "cursor": {"type": ["string", "null"], "maxLength": 2048},
+        "filters": {"type": "object"},
+        "snapshot_at": {"type": "string", "format": "date-time"}
+      }
+    },
+    "status_payload": {
+      "oneOf": [
+        {"$ref": "#/$defs/status_job"},
+        {"$ref": "#/$defs/status_page"}
+      ]
+    }
+  }
+}
