@@ -42,7 +42,7 @@
     "tests/characterization/evidence_capture.py": "9b1cd304d779a24a752bb87b1bfbade3a9dbba0b806f66d75055f4dfb6ec39a0",
     "tests/characterization/test_cli_api_state.py": "e2ceb6783f033f05d7969c321d53344b075c8b261d4b118126db73e05e40e07d",
     "tests/characterization/test_adversarial_baseline.py": "36f784b0587bef7914ba143e9a7613089faf1f29956743d04e439058e6bfc6c9",
-    "tests/characterization/faults.py": "167f0e7e58f1b4b443941735836b7e9ddd3aea112dac9e1846645dfc248ed177",
+    "tests/characterization/faults.py": "868421b4013708b03392a291830ff63b0f480085f1e61732b620356ac10e905f",
     "tests/fixtures/v0_1/adversarial/manifest.json": "51b7562ca1883312b1815eb95a2bc8afe4525c4b2a15b01cf78505233e763e3b"
   },
   "required_commands": [
