@@ -7,7 +7,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 
 class SyntheticProcessInterruption(RuntimeError):
@@ -28,7 +28,7 @@ class AsyncMethodFault(AbstractContextManager["AsyncMethodFault"]):
         self._original: Any = None
         self._calls = 0
 
-    def __enter__(self) -> "AsyncMethodFault":
+    def __enter__(self) -> Self:
         self._original = getattr(self.target, self.method_name)
 
         async def faulty(*args: Any, **kwargs: Any) -> Any:
