@@ -17,6 +17,14 @@ ATLAS is a pre-alpha, single-process Python orchestration kernel for staged arti
 
 Built for reliability, observability, and extensibility — whether you're processing CTF challenges, document archives, or code repositories. See [`docs/08-planning/Plans_/Plan_atlas-pipeline-engine/assessment.md`](docs/08-planning/Plans_/Plan_atlas-pipeline-engine/assessment.md) for a detailed architectural assessment.
 
+## Build in Public — Episode 01
+
+ATLAS Reference Build 01 is the first public demonstration in an ongoing build-in-public program. Episode 01 follows a real implementation investigation across the repository, CLI, tests, persistent engineering records, and evolving engineering Skills.
+
+The demonstration focuses on evidence-backed design, guarded execution identity, selective public disclosure, fix-forward implementation, and independent validation. It does not claim automatic Skill activation, formal model superiority, production readiness, or quantified efficiency gains.
+
+The implementation snapshot for Episode 01 is [commit `10b2d73`](https://github.com/Runndownn/ATLAS/commit/10b2d738b0f86b71e44c110b5245093937cbb9bb). The edited demonstration video will be linked here after its final media disclosure review.
+
 ## Key Features
 
 - **Phase-based orchestration** — Sequential phase execution with pause/resume/cancel
