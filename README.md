@@ -49,10 +49,10 @@ pip install atlas-pipeline
 pip install atlas-pipeline[rabbitmq]
 ```
 
-### Development setup
+### Development setup, including REST tests
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,rest]"
 ```
 
 ## Quick Start
@@ -216,8 +216,8 @@ This project follows the **BinReaper Mekanix** challenge-solving methodology, ad
 ### Development Workflow
 
 ```bash
-# Install in development mode
-pip install -e ".[dev]"
+# Install in development mode, including the REST adapter dependencies
+pip install -e ".[dev,rest]"
 
 # Run tests
 python -m pytest tests/ -v
