@@ -38,8 +38,8 @@
   },
   "source_hashes": {
     "tests/characterization/manifest.schema.json": "fd3707269af64b7bd28ccacf3458f5e090014cf913d44c97b80a7da3a7253cd0",
-    "tests/characterization/manifest.py": "ffe4b936fba7674e39633e1d08c6bc7b5b48d23036da1252c34c18bac347574a",
-    "tests/characterization/evidence_capture.py": "78a5c8abb7d259bd7168672d2146a2df53ec68d5a1bb081f7322707151e3f300",
+    "tests/characterization/manifest.py": "499ef6009a8e7975252871c48a0c874c03a4ad9a3477d544b0e195969668a297",
+    "tests/characterization/evidence_capture.py": "aa1f151319cc9d5a60da900dc2dcdf969872dbf2ba2c4e49f47a3dde3b52e25a",
     "tests/characterization/test_cli_api_state.py": "e2ceb6783f033f05d7969c321d53344b075c8b261d4b118126db73e05e40e07d",
     "tests/characterization/test_adversarial_baseline.py": "36f784b0587bef7914ba143e9a7613089faf1f29956743d04e439058e6bfc6c9",
     "tests/characterization/faults.py": "167f0e7e58f1b4b443941735836b7e9ddd3aea112dac9e1846645dfc248ed177",
