@@ -424,7 +424,7 @@ asyncio.run(main())
     async def communicate_bounded(process: asyncio.subprocess.Process, timeout: float) -> tuple[str, str]:
         try:
             stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             process.kill()
             await process.wait()
             stdout, stderr = await process.communicate()
