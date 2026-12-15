@@ -9,8 +9,9 @@ import json
 import platform
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BASELINE = REPOSITORY_ROOT / "tests" / "fixtures" / "characterization-baseline.json"

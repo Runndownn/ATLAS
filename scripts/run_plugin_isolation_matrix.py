@@ -37,7 +37,7 @@ try:
     )
     from tests.execution.hostile_plugins.child import SUPPORTED_BEHAVIORS  # noqa: E402
 except Exception as exc:  # pragma: no cover - platform import boundary
-    _IMPORT_ERROR = type(exc).__name__
+    _IMPORT_ERROR = f"{type(exc).__name__}: {str(exc)[:128]}"
     SUPPORTED_BEHAVIORS = ()
 
 
@@ -481,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
         report = {
             "schema_version": REPORT_SCHEMA_VERSION,
             "overall_status": "fail",
-            "runner_error": type(exc).__name__,
+            "runner_error": _IMPORT_ERROR or type(exc).__name__,
         }
     encoded = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     if args.output == "-":
