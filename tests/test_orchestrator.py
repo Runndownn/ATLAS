@@ -2,7 +2,6 @@
 
 import asyncio
 import pytest
-from datetime import datetime
 
 from atlas.core.event_bus import InMemoryEventBus
 from atlas.core.job_store import JobStore, JobRecord, PhaseRecord
@@ -12,6 +11,7 @@ from atlas.core.orchestrator import (
     PipelinePhase,
     PipelineStatus,
 )
+from atlas.models import AttemptState, PhaseState
 
 
 @pytest.fixture
@@ -132,8 +132,38 @@ class TestPipelineOrchestrator:
             source_path="/tmp/test",
         )
 
-        job = await orchestrator.start_pipeline(config)
+        await orchestrator.start_pipeline(config)
         # Wait for pipeline to complete
         await asyncio.sleep(0.5)
 
         assert executed is True
+
+    @pytest.mark.asyncio
+    async def test_pipeline_execution_creates_canonical_phase_run_and_attempt(self, orchestrator, job_store):
+        class TestHandler:
+            async def execute(self, job: JobRecord, config: PipelineConfig, phase_record: PhaseRecord) -> None:
+                return None
+
+        orchestrator._phase_handlers[PipelinePhase.RECONNAISSANCE] = TestHandler()
+        config = PipelineConfig(
+            pipeline_id="canonical-attempt-test",
+            name="canonical-attempt-test",
+            phases=[PipelinePhase.RECONNAISSANCE],
+            source_path="/tmp/test",
+        )
+
+        await orchestrator.start_pipeline(config)
+        await asyncio.sleep(0.5)
+
+        phase_runs = await job_store.list_phase_runs(config.pipeline_id)
+        assert len(phase_runs) == 1
+        assert phase_runs[0].state == PhaseState.SUCCEEDED.value
+        assert await job_store._state_store.phase_runs.legacy_status(phase_runs[0].phase_run_id) == "completed"
+        projected_job = await job_store.get_job(config.pipeline_id)
+        assert projected_job is not None
+        assert projected_job.progress_percent == 100.0
+        attempts = await job_store.list_attempts(phase_runs[0].phase_run_id)
+        assert len(attempts) == 1
+        assert attempts[0].input_digest == phase_runs[0].input_digest
+        outcomes = await job_store.list_attempt_outcomes(attempts[0].attempt_id)
+        assert [outcome.state for outcome in outcomes] == [AttemptState.RUNNING.value, AttemptState.SUCCEEDED.value]

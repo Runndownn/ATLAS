@@ -1,17 +1,64 @@
-# ATLAS Pipeline Definition
-# Example: Document Processing Pipeline
-
+# ATLAS PipelineDefinitionV1 example: Document Processing Pipeline
+schema_version: "1.0"
 name: "document-processing-pipeline"
-pipeline_id: "auto"
-source_path: "./documents"
-
-phases:
-  - reconnaissance
-  - fingerprinting
-  - controlled_extraction
-
-abort_on_error: true
+source_ref: "./documents"
 
 metadata:
-  pipeline_name: "document-processing-pipeline"
   description: "Process PDFs, DOCX, and archives for content indexing"
+
+failure_policy: "abort"
+
+phase_configs:
+  config_version: "1.0"
+  reconnaissance:
+    max_depth: 32
+    max_files: 100000
+    max_bytes: 1099511627776
+    follow_symlinks: false
+    exclusions: []
+  fingerprinting:
+    algorithms: ["sha256"]
+    chunk_size: 1048576
+    capture_mode: "metadata"
+  structural_discovery:
+    inspect_nested: true
+    max_members: 50000
+    max_nested_depth: 5
+    max_compression_ratio: 100.0
+  controlled_extraction:
+    allow_overwrite: false
+    max_uncompressed_bytes: 1073741824
+    max_members: 50000
+    max_workspace_bytes: 1073741824
+  deep_understanding:
+    plugin_names: []
+    max_findings: 50
+    max_file_bytes: 67108864
+    timeout_seconds: 30.0
+  review_promotion:
+    publication_enabled: false
+    require_human_review: true
+    max_evidence_items: 1000
+    max_promotion_candidates: 1000
+
+phases:
+  - phase: reconnaissance
+    mode: enabled
+    required: true
+  - phase: fingerprinting
+    mode: enabled
+    required: true
+  - phase: structural_discovery
+    mode: enabled
+    required: true
+  - phase: controlled_extraction
+    mode: enabled
+    required: true
+  - phase: deep_understanding
+    mode: disabled
+    required: false
+    reason: "document indexing example does not run deep analysis"
+  - phase: review_promotion
+    mode: disabled
+    required: false
+    reason: "document indexing example does not publish results"

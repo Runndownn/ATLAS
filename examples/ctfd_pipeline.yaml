@@ -1,37 +1,63 @@
-# ATLAS Pipeline Definition
-# Example: CTF Challenge Processing Pipeline
-# Maps to BinReaper challenge-solving methodology
-
+# ATLAS PipelineDefinitionV1 example: CTF Challenge Processing Pipeline
+schema_version: "1.0"
 name: "ctf-challenge-pipeline"
-pipeline_id: "auto"  # Generates UUID at runtime
-source_path: "./challenge_artifacts"
-
-# Phases to execute (defaults to all if omitted)
-phases:
-  - reconnaissance
-  - fingerprinting
-  - structural_discovery
-  - controlled_extraction
-  - deep_understanding
-  - review_promotion
-
-# Phase-specific configuration
-phase_config:
-  reconnaissance:
-    max_depth: 16
-    follow_symlinks: false
-  fingerprinting:
-    algorithms: ["sha256", "blake3"]
-    chunk_size: 1048576
-  extraction:
-    max_uncompressed_mb: 1024
-    max_members: 50000
-
-# Pipeline-level settings
-abort_on_error: true  # Stop pipeline if any phase errors
-continue_on_phase_error: false  # Whether to continue to next phase after error
+source_ref: "./challenge_artifacts"
 
 metadata:
-  pipeline_name: "ctf-challenge-pipeline"
-  author: "BinReaperMekanix"
-  challenge_type: "auto-detect"  # Will be set by recon phase
+  operator_label: "ctf-example"
+  challenge_type: "auto-detect"
+
+failure_policy: "abort"
+
+phase_configs:
+  config_version: "1.0"
+  reconnaissance:
+    max_depth: 32
+    max_files: 100000
+    max_bytes: 1099511627776
+    follow_symlinks: false
+    exclusions: []
+  fingerprinting:
+    algorithms: ["sha256"]
+    chunk_size: 1048576
+    capture_mode: "metadata"
+  structural_discovery:
+    inspect_nested: true
+    max_members: 50000
+    max_nested_depth: 5
+    max_compression_ratio: 100.0
+  controlled_extraction:
+    allow_overwrite: false
+    max_uncompressed_bytes: 1073741824
+    max_members: 50000
+    max_workspace_bytes: 1073741824
+  deep_understanding:
+    plugin_names: []
+    max_findings: 50
+    max_file_bytes: 67108864
+    timeout_seconds: 30.0
+  review_promotion:
+    publication_enabled: true
+    require_human_review: true
+    max_evidence_items: 1000
+    max_promotion_candidates: 1000
+
+phases:
+  - phase: reconnaissance
+    mode: enabled
+    required: true
+  - phase: fingerprinting
+    mode: enabled
+    required: true
+  - phase: structural_discovery
+    mode: enabled
+    required: true
+  - phase: controlled_extraction
+    mode: enabled
+    required: true
+  - phase: deep_understanding
+    mode: enabled
+    required: true
+  - phase: review_promotion
+    mode: enabled
+    required: true

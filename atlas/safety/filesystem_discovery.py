@@ -1,13 +1,11 @@
 """Filesystem discovery with symlink loop detection and risk flag computation.
 
-Extracted from Yggdrasil's discovery_service.py pattern for Phase A reconnaissance.
-Generalized for safe, configurable filesystem traversal in batch pipelines.
+Implements safe, configurable filesystem traversal for batch pipelines.
 """
 
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator

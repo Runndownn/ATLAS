@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from atlas.safety.filesystem_discovery import FilesystemDiscovery, FileInfo
+from atlas.safety.filesystem_discovery import FilesystemDiscovery
 
 
 @pytest.fixture

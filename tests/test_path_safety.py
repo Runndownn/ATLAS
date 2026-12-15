@@ -2,7 +2,7 @@
 
 import pytest
 
-from atlas.safety.path_safety import PathSafetyService, PathSafetyReport
+from atlas.safety.path_safety import PathSafetyService
 
 
 @pytest.fixture

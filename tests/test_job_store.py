@@ -1,7 +1,6 @@
 """Tests for atlas.core.job_store."""
 
 import pytest
-from datetime import datetime
 
 from atlas.core.job_store import JobStore, JobRecord, PhaseRecord
 

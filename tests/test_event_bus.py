@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from atlas.core.event_bus import EventBus, EventEnvelope, InMemoryEventBus
+from atlas.core.event_bus import EventEnvelope, InMemoryEventBus
 
 
 @pytest.fixture
@@ -14,7 +14,7 @@ def event_bus():
 
 class TestInMemoryEventBus:
     def test_publish_to_queue(self, event_bus):
-        queue = event_bus.subscribe()
+        event_bus.subscribe()
 
         envelope = EventEnvelope(
             routing_key="test.event",

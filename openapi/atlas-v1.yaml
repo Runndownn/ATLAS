@@ -1,0 +1,587 @@
+openapi: 3.1.0
+info:
+  title: ATLAS REST API
+  version: v1
+  description: >-
+    Optional HTTP adapter over the canonical ATLAS command, status, event,
+    evidence, lineage, and health services. The adapter never owns lifecycle
+    state or performs raw filesystem publication.
+servers:
+  - url: /
+    description: Deployment-provided origin
+paths:
+  /api/v1/openapi.json:
+    get:
+      operationId: getOpenApi
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Versioned OpenAPI document
+          content:
+            application/json:
+              schema:
+                type: object
+        '406':
+          $ref: '#/components/responses/Problem'
+  /api/v1/schema:
+    get:
+      operationId: getSchema
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Versioned OpenAPI document
+          content:
+            application/json:
+              schema:
+                type: object
+        '406':
+          $ref: '#/components/responses/Problem'
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Liveness and dependency health report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReport'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/readiness:
+    get:
+      operationId: getReadiness
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Readiness report indicates the service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReport'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/commands:
+    post:
+      operationId: submitCommand
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+            examples:
+              pauseJob:
+                value:
+                  schema_version: atlas-api/v1
+                  request_id: command-request-01
+                  action: pause
+                  target:
+                    scope: job
+                    job_id: job-01
+                  idempotency_key: pause-job-01
+                  actor: operator
+                  reason: Hold for review
+                  expected:
+                    state: running
+                    version: 4
+                  payload: {}
+      responses:
+        '200':
+          description: Command was already settled or settled synchronously
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '202':
+          description: Command was durably accepted for the canonical owner
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/jobs:
+    get:
+      operationId: listJobs
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/State'
+        - $ref: '#/components/parameters/Phase'
+      responses:
+        '200':
+          description: Public status page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/jobs/{job_id}:
+    get:
+      operationId: getJobStatus
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Public job status projection
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+        '304':
+          description: Status has not changed since the supplied ETag
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/jobs/{job_id}/events:
+    get:
+      operationId: listJobEvents
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/AfterSequence'
+      responses:
+        '200':
+          description: Redacted durable event page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/jobs/{job_id}/evidence:
+    get:
+      operationId: listJobEvidence
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Current redacted evidence records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidencePage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/lineage/outputs/{output_id}:
+    get:
+      operationId: getOutputLineage
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OutputId'
+      responses:
+        '200':
+          description: Verified redacted lineage graph
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineageGraph'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/lineage/extractions/{extraction_id}:
+    get:
+      operationId: getExtractionLineage
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/ExtractionId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Verified redacted lineage graph page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineageGraph'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+components:
+  parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 256
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    OutputId:
+      name: output_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    ExtractionId:
+      name: extraction_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 100
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 100000
+        default: 0
+    AfterSequence:
+      name: after_sequence
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 100000
+        default: 0
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 2048
+    State:
+      name: state
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 256
+    Phase:
+      name: phase
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 256
+  headers:
+    ETag:
+      description: Strong validator for the public status projection
+      schema:
+        type: string
+        minLength: 3
+        maxLength: 256
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Deployment-provided authentication; optional for loopback-only use.
+  responses:
+    Problem:
+      description: Stable machine-readable error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    CommandTarget:
+      type: object
+      additionalProperties: false
+      required: [scope]
+      properties:
+        scope:
+          type: string
+          enum: [submission, job, phase, attempt]
+        job_id:
+          type: [string, 'null']
+          maxLength: 256
+        phase_run_id:
+          type: [string, 'null']
+          maxLength: 256
+        attempt_id:
+          type: [string, 'null']
+          maxLength: 256
+    ExpectedVersion:
+      type: object
+      additionalProperties: false
+      required: [state, version]
+      properties:
+        state:
+          type: string
+          minLength: 1
+          maxLength: 256
+        version:
+          type: integer
+          minimum: 0
+    CommandRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, request_id, action, target, idempotency_key, actor, reason, expected, payload]
+      properties:
+        schema_version:
+          const: atlas-api/v1
+        request_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        action:
+          type: string
+          enum: [submit, pause, resume, cancel, retry, reconcile, review]
+        target:
+          $ref: '#/components/schemas/CommandTarget'
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 256
+        actor:
+          type: string
+          minLength: 1
+          maxLength: 256
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        expected:
+          oneOf:
+            - $ref: '#/components/schemas/ExpectedVersion'
+            - type: 'null'
+        payload:
+          type: object
+          additionalProperties: true
+        correlation_id:
+          type: [string, 'null']
+          maxLength: 256
+        request_digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+    CommandResponse:
+      type: object
+      additionalProperties: false
+      required: [schema_version, request_id, command_id, outcome, state, http_status, command]
+      properties:
+        schema_version:
+          const: atlas-api/v1
+        request_id:
+          type: string
+        command_id:
+          type: string
+        outcome:
+          type: string
+          enum: [accepted, succeeded, rejected, conflict]
+        state:
+          type: string
+          enum: [pending, applied, rejected, conflict]
+        http_status:
+          type: integer
+          minimum: 200
+          maximum: 599
+        command:
+          type: object
+          additionalProperties: false
+    StatusResponse:
+      type: object
+      required: [schema_version, request_id, payload]
+      properties:
+        schema_version:
+          const: atlas-api/status/v1
+        request_id:
+          type: [string, 'null']
+        payload:
+          type: object
+          additionalProperties: true
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [schema_version, code, message, http_status, retryable, request_id, field]
+      properties:
+        schema_version:
+          const: atlas-api/problem/v1
+        code:
+          type: string
+        message:
+          type: string
+        http_status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        retryable:
+          type: boolean
+        request_id:
+          type: [string, 'null']
+        field:
+          type: [string, 'null']
+    HealthReport:
+      type: object
+      required: [schema_version, reason_catalog_version, liveness, readiness, checks, evaluated_at, report_digest]
+      properties:
+        schema_version:
+          type: string
+          const: atlas-health/v1
+        reason_catalog_version:
+          type: string
+        liveness:
+          type: boolean
+        readiness:
+          type: boolean
+        checks:
+          type: array
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: true
+        evaluated_at:
+          type: string
+          format: date-time
+        report_digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+    EventPage:
+      type: object
+      required: [schema_version, stream_key, events, next_sequence, has_more, gap_detected]
+      properties:
+        schema_version:
+          const: atlas-event-read/v1
+        stream_key:
+          type: string
+        events:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: true
+        next_sequence:
+          type: [integer, 'null']
+        has_more:
+          type: boolean
+        gap_detected:
+          type: boolean
+        gap_reason:
+          type: [string, 'null']
+        retention_watermark:
+          type: [integer, 'null']
+        incompatible_schema_versions:
+          type: array
+          items: {type: string}
+    EvidencePage:
+      type: object
+      required: [schema_version, subject_kind, subject_ref, records, limit, offset, next_offset]
+      properties:
+        schema_version:
+          const: atlas-evidence-read/v1
+        subject_kind:
+          const: job
+        subject_ref:
+          type: string
+        records:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: true
+        limit:
+          type: integer
+        offset:
+          type: integer
+        next_offset:
+          type: [integer, 'null']
+    LineageGraph:
+      type: object
+      required: [schema_version]
+      properties:
+        schema_version:
+          const: atlas-lineage-read/v1
+        paths:
+          type: array
+          items: {type: object, additionalProperties: true}
+        nodes:
+          type: array
+          items: {type: object, additionalProperties: true}
+        edges:
+          type: array
+          items: {type: object, additionalProperties: true}

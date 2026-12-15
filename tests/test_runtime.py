@@ -1,9 +1,6 @@
 """Tests for AtlasRuntime composition root and fail-closed behavior."""
 
 import asyncio
-import json
-import os
-import tempfile
 
 import pytest
 

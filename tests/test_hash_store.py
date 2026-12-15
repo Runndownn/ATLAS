@@ -1,11 +1,10 @@
 """Tests for atlas.storage.hash_store."""
 
 import hashlib
-from pathlib import Path
 
 import pytest
 
-from atlas.storage.hash_store import HashStore, HashResult
+from atlas.storage.hash_store import HashStore
 
 
 @pytest.fixture

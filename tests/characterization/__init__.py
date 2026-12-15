@@ -1,0 +1,1 @@
+"""ATLAS characterization test support."""

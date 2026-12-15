@@ -1,16 +1,20 @@
 """Event bus for ATLAS — dual backend (in-memory + RabbitMQ).
 
-Extracted from geezer-mekanix's InMemoryBroker / RabbitMQFanoutPublisher pattern,
-generalized for standalone use with graceful fallback.
+Provides an in-memory transport and an optional RabbitMQ transport with
+graceful fallback.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+
+from atlas.models.contracts import document_digest
+from atlas.resources import ResourceBudgetHandle
 
 logger = logging.getLogger("atlas.event_bus")
 
@@ -50,8 +54,8 @@ class EventBus:
 class InMemoryEventBus(EventBus):
     """asyncio-backed in-memory event bus.
 
-    Mirrors the InMemoryBroker pattern from geezer-mekanix for scenarios
-    where RabbitMQ is unavailable or not configured.
+    Provides a small in-memory event surface for scenarios where RabbitMQ is
+    unavailable or not configured.
     """
 
     def __init__(
@@ -84,11 +88,9 @@ class InMemoryEventBus(EventBus):
 
         queue = self._queue(envelope.queue)
         dropped = False
-        queued = False
 
         try:
             queue.put_nowait(envelope)
-            queued = True
         except asyncio.QueueFull:
             if self._overflow_policy == "drop_oldest":
                 try:
@@ -97,18 +99,14 @@ class InMemoryEventBus(EventBus):
                     pass
                 try:
                     queue.put_nowait(envelope)
-                    queued = True
                     dropped = True
                 except asyncio.QueueFull:
                     dropped = True
-                    queued = False
             elif self._overflow_policy == "drop_newest":
                 dropped = True
-                queued = False
             else:
                 # Preserve legacy semantics: await
                 await queue.put(envelope)
-                queued = True
 
         if dropped:
             logger.warning(
@@ -154,7 +152,7 @@ class RabbitMQEventBus(EventBus):
 
     def __init__(
         self,
-        url: str = "amqp://guest:guest@localhost:5672/",
+        url: str = "amqp://localhost:5672/",
         *,
         exchange: str = "atlas.events",
         fallback: bool = True,
@@ -212,3 +210,47 @@ class RabbitMQEventBus(EventBus):
             await self._connection.close()
         if self._in_memory_fallback:
             await self._in_memory_fallback.close()
+
+
+class BudgetedEventBus(EventBus):
+    """Budgeting adapter for any event transport without changing transport authority."""
+
+    def __init__(self, delegate: EventBus, budget_handle: ResourceBudgetHandle) -> None:
+        if not isinstance(delegate, EventBus):
+            raise TypeError("delegate must be an EventBus")
+        if not isinstance(budget_handle, ResourceBudgetHandle):
+            raise TypeError("budget_handle must be a ResourceBudgetHandle")
+        self._delegate = delegate
+        self._budget_handle = budget_handle
+
+    async def publish(self, envelope: EventEnvelope) -> None:
+        payload_bytes = float(
+            len(
+                json.dumps(
+                    {"routing_key": envelope.routing_key, "queue": envelope.queue, "payload": envelope.payload},
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            )
+        )
+        key = f"event:{document_digest({'routing_key': envelope.routing_key, 'queue': envelope.queue, 'attempt': envelope.attempt, 'published_at': envelope.published_at.isoformat(), 'payload': envelope.payload})}"
+        decision = await self._budget_handle.reserve(
+            {"events": 1.0, "bytes_written": payload_bytes},
+            idempotency_key=key,
+            ttl_seconds=300,
+        )
+        if not decision.allowed or decision.reservation_id is None:
+            raise RuntimeError(f"event resource budget rejected: {decision.code}")
+        try:
+            await self._delegate.publish(envelope)
+            await self._budget_handle.commit(
+                decision.reservation_id,
+                {"events": 1.0, "bytes_written": payload_bytes},
+            )
+        except BaseException:
+            await self._budget_handle.release(decision.reservation_id)
+            raise
+
+    async def close(self) -> None:
+        await self._delegate.close()

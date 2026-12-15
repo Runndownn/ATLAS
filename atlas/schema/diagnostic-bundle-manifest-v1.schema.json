@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.invalid/schema/diagnostic-bundle-manifest-v1.schema.json",
+  "title": "ATLAS Diagnostic Bundle Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_schema_version",
+    "bundle_schema_version",
+    "created_at",
+    "redaction_policy_version",
+    "files",
+    "omissions",
+    "degraded_collectors",
+    "collector_limit",
+    "collector_timeout_seconds",
+    "file_size_limit_bytes",
+    "raw_artifacts_included",
+    "manifest_digest"
+  ],
+  "properties": {
+    "manifest_schema_version": {"const": "atlas-diagnostic-manifest/v1"},
+    "bundle_schema_version": {"const": "atlas-diagnostic-bundle/v1"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "redaction_policy_version": {"type": "string", "minLength": 1, "maxLength": 32},
+    "collector_limit": {"type": "integer", "minimum": 1, "maximum": 64},
+    "collector_timeout_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 60},
+    "file_size_limit_bytes": {"type": "integer", "minimum": 1, "maximum": 16777216},
+    "raw_artifacts_included": {"const": false},
+    "manifest_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "files": {
+      "type": "array",
+      "maxItems": 63,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "size_bytes", "sha256", "schema_version"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
+          "size_bytes": {"type": "integer", "minimum": 0},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "schema_version": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      }
+    },
+    "omissions": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {"type": "object", "additionalProperties": true}
+    },
+    "degraded_collectors": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {"type": "string", "minLength": 1, "maxLength": 128}
+    }
+  }
+}

@@ -1,68 +1,23 @@
-"""SQLite-backed job store for ATLAS pipeline state.
+"""Public job/phase record models and the legacy JobStore facade.
 
-Extracted from the Yggdrasil orchestrator + event bus patterns and
-generalized for any pipeline with job/phase lifecycle tracking.
+Persistence authority lives in :mod:`atlas.persistence.sqlite`. This module
+keeps the original import and method surface stable for existing callers while
+routing every operation through the StateStore repositories.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
-import logging
-import sqlite3
-from dataclasses import dataclass, asdict, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-logger = logging.getLogger("atlas.job_store")
-
-_DB_SCHEMA = """
-CREATE TABLE IF NOT EXISTS atlas_jobs (
-    job_id          TEXT PRIMARY KEY,
-    root_id         TEXT NOT NULL,
-    source_path     TEXT,
-    phase           TEXT,
-    status          TEXT NOT NULL,
-    progress_percent REAL DEFAULT 0.0,
-    error_count     INTEGER DEFAULT 0,
-    last_error      TEXT,
-    started_at      TIMESTAMP,
-    paused_at       TIMESTAMP,
-    completed_at    TIMESTAMP,
-    cancelled_at    TIMESTAMP,
-    resumed_at      TIMESTAMP,
-    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    metadata        TEXT
-);
-
-CREATE TABLE IF NOT EXISTS atlas_phases (
-    phase_id          TEXT PRIMARY KEY,
-    job_id            TEXT NOT NULL REFERENCES atlas_jobs(job_id) ON DELETE CASCADE,
-    phase             TEXT NOT NULL,
-    status            TEXT NOT NULL,
-    progress_percent  REAL DEFAULT 0.0,
-    started_at        TIMESTAMP,
-    completed_at      TIMESTAMP,
-    error             TEXT,
-    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS atlas_events (
-    event_id       TEXT PRIMARY KEY,
-    job_id         TEXT,
-    routing_key    TEXT NOT NULL,
-    payload        TEXT NOT NULL,
-    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX IF NOT EXISTS idx_atlas_phases_job ON atlas_phases(job_id);
-CREATE INDEX IF NOT EXISTS idx_atlas_events_job ON atlas_events(job_id);
-CREATE INDEX IF NOT EXISTS idx_atlas_events_created ON atlas_events(created_at);
-"""
+from atlas.events.recorder import DurableEventRecorder
+from atlas.persistence.base import StateStore
+from atlas.persistence.sqlite_schema import SQLITE_BASELINE_SCHEMA as _DB_SCHEMA
+from atlas.models.attempts import AttemptOutcomeRecord, AttemptRecord, PhaseRunRecord
 
 
 @dataclass
@@ -75,6 +30,9 @@ class JobRecord:
     phase: str = "reconnaissance"
     status: str = "pending"
     progress_percent: float = 0.0
+    progress_sequence: int = 0
+    progress_generation: int = 0
+    progress_updated_at: datetime | None = None
     error_count: int = 0
     last_error: str | None = None
     started_at: datetime | None = None
@@ -85,6 +43,9 @@ class JobRecord:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     metadata: dict[str, Any] = field(default_factory=dict)
+    lifecycle_state: str = "pending"
+    state_version: int = 0
+    fencing_epoch: int = 0
 
     @classmethod
     def create(
@@ -93,6 +54,7 @@ class JobRecord:
         metadata: dict[str, Any] | None = None,
     ) -> "JobRecord":
         """Create a new job record with generated IDs."""
+
         now = datetime.now(UTC)
         return cls(
             job_id=str(uuid4()),
@@ -104,33 +66,40 @@ class JobRecord:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize to dictionary for storage."""
-        d = asdict(self)
-        # Convert datetimes to ISO strings for storage
-        for key in ("started_at", "paused_at", "completed_at", "cancelled_at", "resumed_at", "created_at", "updated_at"):
-            if d[key] is not None:
-                d[key] = d[key].isoformat()
-        # Serialize metadata as JSON, handling non-serializable values
+        """Serialize the record to backend-safe scalar values."""
+
+        data = asdict(self)
+        for key in (
+            "started_at",
+            "paused_at",
+            "completed_at",
+            "cancelled_at",
+            "resumed_at",
+            "created_at",
+            "updated_at",
+            "progress_updated_at",
+        ):
+            if data[key] is not None:
+                data[key] = data[key].isoformat()
+        data["status"] = getattr(data["status"], "value", data["status"])
+
         def _json_safe(obj: Any) -> Any:
-            """Convert non-JSON-serializable objects to safe equivalents."""
             if isinstance(obj, datetime):
                 return obj.isoformat()
             if isinstance(obj, Path):
                 return str(obj)
             if isinstance(obj, dict):
-                return {k: _json_safe(v) for k, v in obj.items()}
+                return {key: _json_safe(value) for key, value in obj.items()}
             if isinstance(obj, (list, tuple)):
-                return [_json_safe(v) for v in obj]
-            # Handle dataclass instances (e.g., EvidenceRecord, PromotionRecord)
+                return [_json_safe(value) for value in obj]
             if hasattr(obj, "__dataclass_fields__"):
                 return _json_safe(asdict(obj))
-            # Handle enums
             if hasattr(obj, "value") and not isinstance(obj, (str, int, float, bool, dict, list, tuple)):
-                return str(obj)
+                return obj.value
             return obj
 
-        d["metadata"] = json.dumps(_json_safe(d["metadata"]))
-        return d
+        data["metadata"] = json.dumps(_json_safe(data["metadata"]))
+        return data
 
 
 @dataclass
@@ -149,160 +118,100 @@ class PhaseRecord:
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize to dictionary."""
-        d = asdict(self)
+        """Serialize the record to backend-safe scalar values."""
+
+        data = asdict(self)
         for key in ("started_at", "completed_at", "created_at", "updated_at"):
-            if d[key] is not None:
-                d[key] = d[key].isoformat()
-        # Ensure status is a plain string (may be PipelineStatus enum)
-        if d.get("status") is not None:
-            d["status"] = str(d["status"])
-        return d
+            if data[key] is not None:
+                data[key] = data[key].isoformat()
+        data["status"] = getattr(data["status"], "value", data["status"])
+        return data
 
 
 class JobStore:
-    """SQLite-backed persistent job store."""
+    """Compatibility facade over the canonical StateStore backend."""
 
-    def __init__(self, db_path: str = ":memory:"):
+    def __init__(self, db_path: str = ":memory:", *, state_store: StateStore | None = None):
         self._db_path = db_path
-        self._lock = asyncio.Lock()
-        self._conn: sqlite3.Connection | None = None
+        if state_store is None:
+            from atlas.persistence.sqlite import SQLiteStateStore
+
+            state_store = SQLiteStateStore(db_path)
+        self._state_store = state_store
+        self._event_recorder = DurableEventRecorder(state_store)
         self._initialized = False
 
-    def _get_conn(self) -> sqlite3.Connection:
-        """Get or create the shared SQLite connection."""
-        if self._conn is not None:
-            return self._conn
-        conn = sqlite3.connect(self._db_path, check_same_thread=False)
-        conn.row_factory = sqlite3.Row
-        conn.executescript(
-            _DB_SCHEMA.replace(
-                "updated_at TRIGGER_DEFAULT",
-                "DEFAULT CURRENT_TIMESTAMP",
-            )
-        )
-        self._conn = conn
-        return conn
-
     async def connect(self) -> None:
-        """Initialize the database schema."""
+        """Connect the delegated StateStore and verify its startup policy."""
+
         if self._initialized:
             return
-        self._get_conn()  # Creates + initializes the shared connection
+        await self._state_store.connect()
         self._initialized = True
-        logger.info("JobStore initialized with db_path=%s", self._db_path)
 
     async def close(self) -> None:
-        """Close the database connection."""
-        if self._conn is not None:
-            self._conn.close()
-            self._conn = None
-            self._initialized = False
+        """Close the delegated StateStore."""
+
+        await self._state_store.close()
+        self._initialized = False
+
+    @property
+    def state_store(self) -> StateStore:
+        """Expose the canonical store for core-owned lifecycle coordination."""
+
+        return self._state_store
 
     async def create_job(self, job: JobRecord) -> None:
-        """Insert a new job record."""
-        async with self._lock:
-            conn = self._get_conn()
-            conn.execute(
-                """
-                INSERT INTO atlas_jobs
-                    (job_id, root_id, source_path,
-                     phase, status, progress_percent, metadata, created_at, updated_at)
-                VALUES (:job_id, :root_id, :source_path,
-                        :phase, :status, :progress_percent, :metadata, :created_at, :updated_at)
-                """,
-                job.to_dict(),
-            )
-            conn.commit()
+        async with self._state_store.transaction() as transaction:
+            await self._state_store.jobs.create(job, transaction=transaction)
 
     async def update_job(self, job: JobRecord) -> None:
-        """Update an existing job record."""
-        async with self._lock:
-            conn = self._get_conn()
-            conn.execute(
-                """
-                UPDATE atlas_jobs SET
-                    root_id = :root_id,
-                    source_path = :source_path,
-                    phase = :phase,
-                    status = :status,
-                    progress_percent = :progress_percent,
-                    error_count = :error_count,
-                    last_error = :last_error,
-                    started_at = :started_at,
-                    paused_at = :paused_at,
-                    completed_at = :completed_at,
-                    cancelled_at = :cancelled_at,
-                    resumed_at = :resumed_at,
-                    metadata = :metadata,
-                    updated_at = :updated_at
-                WHERE job_id = :job_id
-                """,
-                job.to_dict(),
-            )
-            conn.commit()
+        async with self._state_store.transaction() as transaction:
+            await self._state_store.jobs.update(job, transaction=transaction)
 
     async def add_phase_record(self, phase: PhaseRecord) -> None:
-        """Insert a phase execution record."""
-        async with self._lock:
-            conn = self._get_conn()
-            conn.execute(
-                """
-                INSERT INTO atlas_phases
-                    (phase_id, job_id, phase, status, progress_percent,
-                     started_at, completed_at, error, created_at, updated_at)
-                VALUES (:phase_id, :job_id, :phase, :status, :progress_percent,
-                        :started_at, :completed_at, :error, :created_at, :updated_at)
-                """,
-                phase.to_dict(),
-            )
-            conn.commit()
+        async with self._state_store.transaction() as transaction:
+            await self._state_store.phases.add(phase, transaction=transaction)
 
     async def update_phase_record(self, phase: PhaseRecord) -> None:
-        """Update an existing phase record."""
-        async with self._lock:
-            conn = self._get_conn()
-            conn.execute(
-                """
-                UPDATE atlas_phases SET
-                    status = :status,
-                    progress_percent = :progress_percent,
-                    completed_at = :completed_at,
-                    error = :error,
-                    updated_at = :updated_at
-                WHERE phase_id = :phase_id
-                """,
-                phase.to_dict(),
-            )
-            conn.commit()
+        async with self._state_store.transaction() as transaction:
+            await self._state_store.phases.update(phase, transaction=transaction)
+
+    async def create_phase_execution(
+        self,
+        phase: PhaseRecord,
+        phase_run: PhaseRunRecord,
+        attempt: AttemptRecord | None = None,
+    ) -> None:
+        """Atomically persist the compatibility phase and canonical execution identity."""
+
+        async with self._state_store.transaction() as transaction:
+            await self._state_store.phases.add(phase, transaction=transaction)
+            await self._state_store.phase_runs.create(phase_run, transaction=transaction)
+            if attempt is not None:
+                await self._state_store.attempts.create(attempt, transaction=transaction)
+
+    async def append_attempt_outcome(self, outcome: AttemptOutcomeRecord) -> None:
+        async with self._state_store.transaction() as transaction:
+            await self._state_store.attempts.append_outcome(outcome, transaction=transaction)
+
+    async def list_phase_runs(self, job_id: str) -> list[PhaseRunRecord]:
+        return await self._state_store.phase_runs.list(job_id)
+
+    async def list_attempts(self, phase_run_id: str) -> list[AttemptRecord]:
+        return await self._state_store.attempts.list(phase_run_id)
+
+    async def list_attempt_outcomes(self, attempt_id: str) -> list[AttemptOutcomeRecord]:
+        return await self._state_store.attempts.list_outcomes(attempt_id)
 
     async def get_job(self, job_id: str) -> JobRecord | None:
-        """Fetch a job by ID."""
-        conn = self._get_conn()
-        row = conn.execute(
-            "SELECT * FROM atlas_jobs WHERE job_id = ?",
-            (job_id,),
-        ).fetchone()
-        if row is None:
-            return None
-        return self._row_to_job(row)
+        return await self._state_store.jobs.get(job_id)
 
     async def list_jobs(self) -> list[JobRecord]:
-        """List all jobs."""
-        conn = self._get_conn()
-        rows = conn.execute(
-            "SELECT * FROM atlas_jobs ORDER BY created_at DESC"
-        ).fetchall()
-        return [self._row_to_job(row) for row in rows]
+        return await self._state_store.jobs.list()
 
     async def list_phases(self, job_id: str) -> list[PhaseRecord]:
-        """List all phase records for a job."""
-        conn = self._get_conn()
-        rows = conn.execute(
-            "SELECT * FROM atlas_phases WHERE job_id = ? ORDER BY created_at",
-            (job_id,),
-        ).fetchall()
-        return [self._row_to_phase(row) for row in rows]
+        return await self._state_store.phases.list(job_id)
 
     async def store_event(
         self,
@@ -311,76 +220,31 @@ class JobStore:
         payload: dict[str, Any],
         queue: str = "atlas.events",
     ) -> str:
-        """Persist a lifecycle event to the events table."""
-        event_id = str(uuid4())
-        now = datetime.now(UTC)
-        conn = self._get_conn()
-        def _json_safe(obj: Any) -> Any:
-            if isinstance(obj, datetime):
-                return obj.isoformat()
-            if isinstance(obj, Path):
-                return str(obj)
-            if isinstance(obj, dict):
-                return {k: _json_safe(v) for k, v in obj.items()}
-            if isinstance(obj, (list, tuple)):
-                return [_json_safe(v) for v in obj]
-            if hasattr(obj, "__dataclass_fields__"):
-                return _json_safe(asdict(obj))
-            return obj
-
-        conn.execute(
-            """
-            INSERT INTO atlas_events
-                (event_id, job_id, routing_key, payload, created_at)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (event_id, job_id, routing_key, json.dumps(_json_safe(payload)), now.isoformat()),
-        )
-        conn.commit()
-        return event_id
+        async with self._state_store.transaction() as transaction:
+            event_id = await self._state_store.events.store(
+                job_id,
+                routing_key,
+                payload,
+                transaction=transaction,
+                queue=queue,
+            )
+            # Preserve the pre-v1 delegated-store contract for test doubles
+            # and external adapters that have not adopted the durable-event
+            # repository yet. Canonical StateStore backends expose it and take
+            # the atomic legacy-table + durable-event + outbox path above.
+            if getattr(self._state_store, "durable_events", None) is not None:
+                await self._event_recorder.record_compatibility_event(
+                    legacy_event_id=event_id,
+                    job_id=job_id,
+                    routing_key=routing_key,
+                    payload=payload,
+                    queue=queue,
+                    transaction=transaction,
+                )
+            return event_id
 
     async def list_events(self, job_id: str | None = None, limit: int = 1000) -> list[dict[str, Any]]:
-        """List persisted events, optionally filtered by job_id."""
-        conn = self._get_conn()
-        if job_id:
-            rows = conn.execute(
-                "SELECT event_id, job_id, routing_key, payload, created_at "
-                "FROM atlas_events WHERE job_id = ? ORDER BY created_at DESC LIMIT ?",
-                (job_id, limit),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT event_id, job_id, routing_key, payload, created_at "
-                "FROM atlas_events ORDER BY created_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
-        return [
-            {
-                "event_id": row["event_id"],
-                "job_id": row["job_id"],
-                "routing_key": row["routing_key"],
-                "payload": json.loads(row["payload"]),
-                "created_at": row["created_at"],
-            }
-            for row in rows
-        ]
+        return await self._state_store.events.list(job_id, limit=limit)
 
-    def _row_to_job(self, row: sqlite3.Row) -> JobRecord:
-        """Convert a database row to a JobRecord."""
-        d = dict(row)
-        for key in ("started_at", "paused_at", "completed_at", "cancelled_at", "resumed_at", "created_at", "updated_at"):
-            if d[key]:
-                d[key] = datetime.fromisoformat(d[key])
-        if d.get("metadata"):
-            d["metadata"] = json.loads(d["metadata"])
-        else:
-            d["metadata"] = {}
-        return JobRecord(**d)
 
-    def _row_to_phase(self, row: sqlite3.Row) -> PhaseRecord:
-        """Convert a database row to a PhaseRecord."""
-        d = dict(row)
-        for key in ("started_at", "completed_at", "created_at", "updated_at"):
-            if d[key]:
-                d[key] = datetime.fromisoformat(d[key])
-        return PhaseRecord(**d)
+__all__ = ["JobRecord", "JobStore", "PhaseRecord", "_DB_SCHEMA"]

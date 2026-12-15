@@ -6,8 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -26,6 +31,9 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e ".[dev]"
 
+    - name: Run lifecycle state-machine verification
+      run: python -m pytest -q tests/state_machine
+
     - name: Run tests
       run: python -m pytest tests/ -v --cov=atlas --cov-report=xml
 
@@ -33,3 +41,61 @@ jobs:
       uses: codecov/codecov-action@v4
       with:
         file-uploader-only: true
+
+  characterization:
+    name: Characterization and correction gate
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.13"]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e ".[dev]"
+
+    - name: Run characterization, deterministic, and correction gates
+      id: characterization
+      shell: bash
+      run: |
+        mkdir -p test-artifacts
+        set +e
+        python -m pytest -q tests/characterization --junitxml=test-artifacts/characterization-junit.xml
+        pytest_status=$?
+        python -m compileall -q tests/characterization
+        compile_status=$?
+        ruff check tests/characterization
+        lint_status=$?
+        python -m tests.characterization.ci_gate --output test-artifacts/characterization-report.json
+        gate_status=$?
+
+        if [ "$pytest_status" -ne 0 ]; then
+          exit "$pytest_status"
+        fi
+        if [ "$compile_status" -ne 0 ]; then
+          exit "$compile_status"
+        fi
+        if [ "$lint_status" -ne 0 ]; then
+          exit "$lint_status"
+        fi
+        exit "$gate_status"
+
+    - name: Upload characterization evidence on failure
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: atlas-characterization-${{ matrix.python-version }}
+        path: test-artifacts/
+        if-no-files-found: error
+        retention-days: 14

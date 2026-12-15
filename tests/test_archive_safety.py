@@ -1,16 +1,10 @@
 """Tests for atlas.safety.archive_safety."""
 
-import tempfile
 import zipfile
-from pathlib import Path
 
 import pytest
 
-from atlas.safety.archive_safety import (
-    ArchiveSafetyReport,
-    ArchiveSafetyService,
-    extract_manifest,
-)
+from atlas.safety.archive_safety import ArchiveSafetyService, extract_manifest
 
 
 @pytest.fixture
@@ -91,7 +85,6 @@ class TestExtractManifest:
         assert members[0].filename == "file1.txt"
 
     def test_extract_unsafe_zip_empty(self, traversal_zip):
-        service = ArchiveSafetyService()
         # traversal should be flagged, but we're checking extract_manifest
         # with safe_only=True should return empty for unsafe archives
         # Note: our traversal detection is pattern-based, archive may still be "safe"

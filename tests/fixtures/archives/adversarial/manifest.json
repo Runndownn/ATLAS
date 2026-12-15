@@ -1,0 +1,47 @@
+{
+  "manifest_version": "1.0",
+  "corpus_id": "atlas-structural-inspection-adversarial",
+  "authority": "tests",
+  "payload_policy": "inert synthetic bytes only; generated in a temporary directory",
+  "resource_ceiling": {
+    "max_depth": 4,
+    "max_members": 32,
+    "max_declared_bytes": 65536,
+    "max_actual_bytes": 65536,
+    "max_compressed_bytes": 65536,
+    "max_temp_bytes": 65536,
+    "max_queue": 8,
+    "max_elapsed_seconds": 2.0,
+    "max_cpu_seconds": 2.0
+  },
+  "cases": [
+    {
+      "case_id": "zip-path-traversal",
+      "format": "zip",
+      "construct": "path_traversal",
+      "expected_safe": false,
+      "expected_reasons": ["parent_traversal"]
+    },
+    {
+      "case_id": "zip-duplicate-member",
+      "format": "zip",
+      "construct": "duplicate_member",
+      "expected_safe": false,
+      "expected_reasons": ["duplicate_member"]
+    },
+    {
+      "case_id": "tar-symlink-member",
+      "format": "tar",
+      "construct": "symlink_member",
+      "expected_safe": false,
+      "expected_reasons": ["link_member"]
+    },
+    {
+      "case_id": "nested-depth-limit",
+      "format": "zip",
+      "construct": "nested_depth",
+      "expected_safe": false,
+      "expected_reasons": ["depth_limit"]
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 """Tests for atlas.phases — integration test for full phase sequence.
 
 Uses AtlasRuntime (the canonical composition root) to ensure tests
-exercise exactly the same code path as the CLI, per the BinReaper
-assessment recommendation.
+exercise exactly the same code path as the CLI, per the canonical runtime
+contract.
 """
 
 import asyncio
@@ -11,7 +11,6 @@ import pytest
 from atlas.core.orchestrator import (
     PipelineConfig,
     PipelinePhase,
-    PipelineStatus,
 )
 from atlas.core.runtime import AtlasRuntime
 

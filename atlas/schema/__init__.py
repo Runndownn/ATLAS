@@ -1,10 +1,26 @@
-"""Atlas schema package — SQLite migrations with rollback support.
+"""Public schema and immutable migration APIs for ATLAS state."""
 
-Extracted from Yggdrasil's schema patterns. All migrations are
-SQLite-first with explicit rollback sections.
-"""
+from atlas.persistence.migrations import (
+    DEFAULT_MIGRATION_RUNNER,
+    MIGRATIONS,
+    SCHEMA_VERSION,
+    Migration,
+    MigrationReport,
+    MigrationRunner,
+    schema_fingerprint,
+)
+from atlas.persistence.sqlite_schema import SQLITE_BASELINE_SCHEMA
 
-# Re-export the main schema string for convenience
-from atlas.core.job_store import _DB_SCHEMA as CORE_SCHEMA
+# Preserve the historical import while making the numbered registry the owner.
+CORE_SCHEMA = SQLITE_BASELINE_SCHEMA
 
-__all__ = ["CORE_SCHEMA"]
+__all__ = [
+    "CORE_SCHEMA",
+    "DEFAULT_MIGRATION_RUNNER",
+    "MIGRATIONS",
+    "Migration",
+    "MigrationReport",
+    "MigrationRunner",
+    "SCHEMA_VERSION",
+    "schema_fingerprint",
+]
