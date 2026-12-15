@@ -28,12 +28,17 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from atlas.execution import (  # noqa: E402
-    ExecutionResourceBudget,
-    ProcessEnforcementPolicy,
-    tree_termination_capability,
-)
-from tests.execution.hostile_plugins.child import SUPPORTED_BEHAVIORS  # noqa: E402
+_IMPORT_ERROR: str | None = None
+try:
+    from atlas.execution import (  # noqa: E402
+        ExecutionResourceBudget,
+        ProcessEnforcementPolicy,
+        tree_termination_capability,
+    )
+    from tests.execution.hostile_plugins.child import SUPPORTED_BEHAVIORS  # noqa: E402
+except Exception as exc:  # pragma: no cover - platform import boundary
+    _IMPORT_ERROR = type(exc).__name__
+    SUPPORTED_BEHAVIORS = ()
 
 
 REPORT_SCHEMA_VERSION = "1.0"
@@ -387,6 +392,8 @@ def _platform_matrix(
 
 
 def build_report(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict[str, Any]:
+    if _IMPORT_ERROR is not None:
+        raise RuntimeError(f"matrix imports unavailable: {_IMPORT_ERROR}")
     platform_info = _platform_record()
     fixture_path = root / FIXTURE_PATH
     fixture_digest = _sha256_file(fixture_path)

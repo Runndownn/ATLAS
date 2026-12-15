@@ -32,6 +32,8 @@ jobs:
         pip install -e ".[dev]"
         python -m pip check
         python -c "import httpx, hypothesis, jsonschema, pytest, pytest_asyncio, yaml; print('ATLAS CI dependencies imported')"
+        python -m pip check
+        python -c "import httpx, hypothesis, jsonschema, pytest, pytest_asyncio, yaml; print('ATLAS CI dependencies imported')"
 
     - name: Run lifecycle state-machine verification
       run: python -m pytest -q tests/state_machine
@@ -107,10 +109,13 @@ jobs:
         fi
         python -m compileall -q tests/characterization
         compile_status=$?
-        ruff check tests/characterization
+        ruff_output=$(ruff check tests/characterization 2>&1)
         lint_status=$?
+        printf '%s\n' "$ruff_output"
         if [ "$lint_status" -ne 0 ]; then
-          echo "::error title=characterization lint::ruff check failed"
+          while IFS= read -r line; do
+            [ -n "$line" ] && echo "::error title=characterization lint::$line"
+          done <<< "$ruff_output"
         fi
         python -m tests.characterization.ci_gate --output test-artifacts/characterization-report.json
         gate_status=$?
