@@ -51,10 +51,17 @@ jobs:
 
         root = ET.parse("test-artifacts/full-junit.xml").getroot()
         for case in root.iter("testcase"):
-            if case.find("failure") is not None or case.find("error") is not None:
+            failure = case.find("failure")
+            error = case.find("error")
+            if failure is not None or error is not None:
                 classname = case.get("classname", "unknown")
                 name = case.get("name", "unknown")
                 print(f"::error title=pytest failure::{classname}::{name}")
+                raw_detail = (failure.text if failure is not None else (error.text if error is not None else "")) or ""
+                detail = " ".join(raw_detail.split())
+                detail = detail.replace("::", "")[:2000]
+                if detail:
+                    print(f"::error title=pytest failure detail::{classname}::{name}::{detail}")
         PY
         fi
         exit "$pytest_status"
