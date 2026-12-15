@@ -86,7 +86,7 @@ def test_guard_rejects_the_installed_sibling_before_invoking_it(tmp_path: Path) 
     assert result.returncode == 2
     assert report["status"] == "mismatch"
     assert report["executed"] is False
-    assert any(check["name"] == "implementation_digest" and check["status"] == "fail" for check in report["checks"])
+    assert any(check["name"] == "launcher_contract" and check["status"] == "fail" for check in report["checks"])
     assert not marker.exists()
 
 
