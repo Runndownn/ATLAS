@@ -284,6 +284,18 @@ def _output_digest(value: bytes | str | None) -> tuple[int, str]:
     return len(data), hashlib.sha256(data).hexdigest()
 
 
+def _output_tail(value: bytes | str | None, *, maximum: int = 4096) -> str:
+    """Return a bounded diagnostic tail without treating it as control text."""
+
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        text = value.decode("utf-8", errors="replace")
+    else:
+        text = value
+    return text[-maximum:].replace("\x00", "�")
+
+
 def _run_test_lane(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict[str, Any]:
     paths, skipped = _test_paths()
     command = [sys.executable, "-m", "pytest", "-q", *paths]
@@ -300,8 +312,10 @@ def _run_test_lane(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict
         "elapsed_seconds": 0.0,
         "stdout_bytes": 0,
         "stdout_sha256": hashlib.sha256(b"").hexdigest(),
+        "stdout_tail": "",
         "stderr_bytes": 0,
         "stderr_sha256": hashlib.sha256(b"").hexdigest(),
+        "stderr_tail": "",
     }
     if not run_tests:
         return result
@@ -323,8 +337,10 @@ def _run_test_lane(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict
             "returncode": completed.returncode,
             "stdout_bytes": stdout_bytes,
             "stdout_sha256": stdout_digest,
+            "stdout_tail": _output_tail(completed.stdout) if completed.returncode != 0 else "",
             "stderr_bytes": stderr_bytes,
             "stderr_sha256": stderr_digest,
+            "stderr_tail": _output_tail(completed.stderr) if completed.returncode != 0 else "",
         })
     except subprocess.TimeoutExpired as exc:
         stdout_bytes, stdout_digest = _output_digest(exc.stdout)
@@ -335,8 +351,10 @@ def _run_test_lane(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict
             "timeout": True,
             "stdout_bytes": stdout_bytes,
             "stdout_sha256": stdout_digest,
+            "stdout_tail": _output_tail(exc.stdout),
             "stderr_bytes": stderr_bytes,
             "stderr_sha256": stderr_digest,
+            "stderr_tail": _output_tail(exc.stderr),
         })
     except OSError as exc:
         result.update({

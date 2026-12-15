@@ -58,6 +58,17 @@ jobs:
           if ($report.test_lane.runner_error) {
             Write-Output "::error title=isolation test lane::$($report.test_lane.runner_error)"
           }
+          if ($report.test_lane.status -eq "failed") {
+            $tail = [string]$report.test_lane.stderr_tail
+            if ([string]::IsNullOrWhiteSpace($tail)) {
+              $tail = [string]$report.test_lane.stdout_tail
+            }
+            $tail = $tail.Replace("::", "").Replace("`r", " ").Replace("`n", " ")
+            if ($tail.Length -gt 2000) {
+              $tail = $tail.Substring($tail.Length - 2000)
+            }
+            Write-Output "::error title=isolation test lane::status=$($report.test_lane.status); returncode=$($report.test_lane.returncode); tail=$tail"
+          }
           Write-Output "isolation status: $($report.overall_status)"
 
       - name: Upload isolation evidence
