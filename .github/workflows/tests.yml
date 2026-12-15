@@ -30,12 +30,32 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install -e ".[dev]"
+        python -m pip check
+        python -c "import httpx, hypothesis, jsonschema, pytest, pytest_asyncio, yaml; print('ATLAS CI dependencies imported')"
 
     - name: Run lifecycle state-machine verification
       run: python -m pytest -q tests/state_machine
 
     - name: Run tests
-      run: python -m pytest tests/ -v --cov=atlas --cov-report=xml
+      shell: bash
+      run: |
+        mkdir -p test-artifacts
+        set +e
+        python -m pytest tests/ -v --cov=atlas --cov-report=xml --junitxml=test-artifacts/full-junit.xml
+        pytest_status=$?
+        if [ "$pytest_status" -ne 0 ]; then
+          python - <<'PY'
+        import xml.etree.ElementTree as ET
+
+        root = ET.parse("test-artifacts/full-junit.xml").getroot()
+        for case in root.iter("testcase"):
+            if case.find("failure") is not None or case.find("error") is not None:
+                classname = case.get("classname", "unknown")
+                name = case.get("name", "unknown")
+                print(f"::error title=pytest failure::{classname}::{name}")
+        PY
+        fi
+        exit "$pytest_status"
 
     - name: Upload coverage
       uses: codecov/codecov-action@v4
@@ -73,12 +93,30 @@ jobs:
         set +e
         python -m pytest -q tests/characterization --junitxml=test-artifacts/characterization-junit.xml
         pytest_status=$?
+        if [ "$pytest_status" -ne 0 ]; then
+          python - <<'PY'
+        import xml.etree.ElementTree as ET
+
+        root = ET.parse("test-artifacts/characterization-junit.xml").getroot()
+        for case in root.iter("testcase"):
+            if case.find("failure") is not None or case.find("error") is not None:
+                classname = case.get("classname", "unknown")
+                name = case.get("name", "unknown")
+                print(f"::error title=characterization failure::{classname}::{name}")
+        PY
+        fi
         python -m compileall -q tests/characterization
         compile_status=$?
         ruff check tests/characterization
         lint_status=$?
+        if [ "$lint_status" -ne 0 ]; then
+          echo "::error title=characterization lint::ruff check failed"
+        fi
         python -m tests.characterization.ci_gate --output test-artifacts/characterization-report.json
         gate_status=$?
+        if [ "$gate_status" -ne 0 ]; then
+          echo "::error title=characterization gate::baseline correction gate failed"
+        fi
 
         if [ "$pytest_status" -ne 0 ]; then
           exit "$pytest_status"

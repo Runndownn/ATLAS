@@ -333,6 +333,12 @@ def _run_test_lane(root: Path, *, run_tests: bool, timeout_seconds: int) -> dict
             "stderr_bytes": stderr_bytes,
             "stderr_sha256": stderr_digest,
         })
+    except OSError as exc:
+        result.update({
+            "status": "failed",
+            "returncode": 127,
+            "runner_error": type(exc).__name__,
+        })
     finally:
         result["elapsed_seconds"] = round(time.monotonic() - started, 3)
     return result
@@ -462,7 +468,14 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if not 30 <= args.timeout <= 900:
         raise SystemExit("--timeout must be between 30 and 900 seconds")
-    report = build_report(REPOSITORY_ROOT, run_tests=args.run_tests, timeout_seconds=args.timeout)
+    try:
+        report = build_report(REPOSITORY_ROOT, run_tests=args.run_tests, timeout_seconds=args.timeout)
+    except Exception as exc:  # pragma: no cover - platform runner boundary
+        report = {
+            "schema_version": REPORT_SCHEMA_VERSION,
+            "overall_status": "fail",
+            "runner_error": type(exc).__name__,
+        }
     encoded = json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     if args.output == "-":
         sys.stdout.write(encoded)
