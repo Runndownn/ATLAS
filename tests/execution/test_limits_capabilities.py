@@ -66,8 +66,9 @@ def test_limit_plan_accounts_for_every_control_and_projects_usage() -> None:
     assert plan.control("wall_seconds").status == "enforced"
     assert plan.control("output_bytes").status == "enforced"
     assert plan.control("process_tree").status == "enforced"
-    assert plan.control("cpu_seconds").status == "monitored"
-    assert plan.control("memory_bytes").status == "monitored"
+    expected_observation = "monitored" if os.name == "posix" else "unavailable"
+    assert plan.control("cpu_seconds").status == expected_observation
+    assert plan.control("memory_bytes").status == expected_observation
     assert plan.control("threads").status == "not_requested"
     assert plan.control("opened_files").status == "not_requested"
     assert len(plan.controls) == 13

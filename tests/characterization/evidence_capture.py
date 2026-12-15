@@ -101,7 +101,8 @@ def snapshot_filesystem(root: Path, *, temp_root: Path | None = None) -> dict[st
 
 
 def _decode_database_row(table: str, row: sqlite3.Row) -> dict[str, Any]:
-    result = {key: row[key] for key in row.keys()}
+    columns = tuple(row.keys())
+    result = {key: row[key] for key in columns}
     if table == "atlas_jobs" and isinstance(result.get("metadata"), str):
         try:
             result["metadata"] = json.loads(result["metadata"])
