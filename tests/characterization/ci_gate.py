@@ -12,7 +12,6 @@ import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BASELINE = REPOSITORY_ROOT / "tests" / "fixtures" / "characterization-baseline.json"
 MAX_REPORT_BYTES = 64 * 1024
